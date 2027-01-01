@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NW watcher">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a142a">
+<title>NW watcher</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+<link rel="shortcut icon" href="./icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root{
+    --navy:#1b3a5c; --navy-light:#2c5580; --bg:#f4f6f8; --card:#fff; --line:#e0e4e8;
+    --text:#1c1f24; --sub:#6b7280; --green:#1e8e3e; --red:#c62828; --amber:#b8860b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+    -webkit-text-size-adjust:100%;}
+  body{padding-bottom:env(safe-area-inset-bottom);}
+
+  header{background:linear-gradient(135deg,var(--navy),var(--navy-light)); color:#fff;
+    padding:calc(env(safe-area-inset-top) + 14px) 18px 14px; position:sticky; top:0; z-index:20;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);}
+  header h1{margin:0;font-size:19px;font-weight:800;}
+  header .sub{margin-top:3px;font-size:12px;opacity:.85;}
+
+  main{padding:14px 16px 40px;}
+
+  .kidTabs{display:flex; gap:7px; margin-bottom:12px;}
+  .kidTabs button{flex:1 1 0; min-width:0; border:1px solid var(--line); background:#fff;
+    color:var(--sub); border-radius:12px; padding:9px 6px; font-weight:800;}
+  .kidTabs button.active{background:var(--navy); border-color:var(--navy); color:#fff;}
+  .kidTabs .kn{display:block; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .kidTabs .km{display:block; font-size:10px; font-weight:700; opacity:.7; margin-top:2px;}
+
+  .kidRow{border:1px solid var(--line); border-radius:11px; padding:11px; margin-bottom:9px;}
+  .kidRow .hd{display:flex; align-items:center; gap:8px; margin-bottom:8px;}
+  .kidRow .hd .n{flex:1; font-size:12.5px; font-weight:800; color:var(--navy);}
+  .kidRow .del{flex:0 0 auto; width:32px; height:32px; border-radius:8px; border:1px solid #f0c4c4;
+    background:#fdeaea; color:var(--red); font-weight:800; font-size:15px;}
+  .kidRow input{margin-bottom:7px;}
+  .kidRow input:last-child{margin-bottom:0;}
+  .addKidBtn{width:100%; padding:11px; border:1px dashed #b9c3ce; background:#f7f9fb;
+    color:var(--navy); border-radius:9px; font-weight:800; font-size:12.5px; margin-bottom:10px;}
+
+  .updateBar{
+    margin-bottom:14px; padding:11px 14px; border-radius:12px; font-size:13px; font-weight:800;
+    text-align:center; border:1.5px solid;
+  }
+  .updateBar.fresh{background:#e8f5ea; border-color:#bfe0c6; color:var(--green);}
+  .updateBar.warn{background:#fff6da; border-color:#f0e0a0; color:var(--amber);}
+  .updateBar.stale{background:#fdeaea; border-color:#f3c6c6; color:var(--red);}
+  .updateBar.err{background:#f0f2f4; border-color:var(--line); color:var(--sub); font-weight:600;}
+
+  .bigCard{background:var(--card); border-radius:16px; padding:18px; margin-bottom:14px;
+    border:1px solid var(--line); box-shadow:0 1px 4px rgba(0,0,0,.06);}
+  .bigCard .lab{font-size:12px; color:var(--sub); font-weight:700; margin-bottom:4px;}
+  .bigCard .status{font-size:21px; font-weight:800; color:var(--navy); line-height:1.4;}
+  .bigCard .sub2{font-size:13px; color:var(--sub); font-weight:600; margin-top:6px;}
+
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;}
+  .miniCard{background:var(--card); border-radius:14px; padding:14px; border:1px solid var(--line);}
+  .miniCard .lab{font-size:11.5px; color:var(--sub); font-weight:700; margin-bottom:5px;}
+  .miniCard .val{font-size:20px; font-weight:800; color:var(--navy);}
+  .miniCard .val.ahead{color:var(--green);}
+  .miniCard .val.behind{color:var(--red);}
+
+  .progWrap{background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; border:1px solid var(--line);}
+  .progLabel{display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--sub); margin-bottom:8px;}
+  .progBar{height:12px; background:#e6e9ed; border-radius:8px; overflow:hidden;}
+  .progFill{height:100%; background:linear-gradient(90deg,var(--navy),var(--navy-light)); border-radius:8px; width:0;}
+
+  .btnRow{display:flex; gap:10px; margin-bottom:14px;}
+  .actBtn{flex:1; padding:14px 6px; border:none; border-radius:12px; font-weight:800;
+    font-size:14px; color:#fff; text-align:center; text-decoration:none;
+    display:flex; align-items:center; justify-content:center; -webkit-appearance:none;}
+  .actBtn.map{background:var(--navy);}
+  .actBtn.find{background:#0a84ff;}
+  .actBtn.call{background:var(--green);}
+  .actBtn.refresh{background:#6b7280;}
+
+  .listCard{background:var(--card); border-radius:14px; border:1px solid var(--line); overflow:hidden; margin-bottom:14px;}
+  .listHead{padding:12px 14px; font-size:13px; font-weight:800; color:var(--navy); border-bottom:1px solid var(--line);}
+  .legRow{display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid #f0f2f4;}
+  .legRow:last-child{border-bottom:none;}
+  .legRow.done{background:#f4faf5;}
+  .legRow.nowNext{background:#fff9e8;}
+  .legPin{flex:0 0 auto; width:26px; height:26px; border-radius:50%; background:#c6ccd3; color:#fff;
+    font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;}
+  .legRow.done .legPin{background:var(--green);}
+  .legRow.nowNext .legPin{background:var(--amber);}
+  .legInfo{flex:1; min-width:0;}
+  .legName{font-size:13.5px; font-weight:800; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .legTimes{font-size:11.5px; color:var(--sub); font-weight:600; margin-top:2px;}
+  .legDelta{flex:0 0 auto; font-size:11.5px; font-weight:800;}
+  .legDelta.ahead{color:var(--green);}
+  .legDelta.behind{color:var(--red);}
+  .legDelta.flat{color:var(--sub);}
+
+  .settings{background:var(--card); border-radius:14px; padding:14px; border:1px solid var(--line); margin-bottom:14px;}
+  .settings .t{font-size:12.5px; font-weight:800; color:var(--sub); margin-bottom:8px;}
+  .settings input{width:100%; padding:10px 12px; border:1px solid #cbd2d9; border-radius:9px;
+    font-size:15px; margin-bottom:8px;}
+  .settings button{width:100%; padding:11px; background:var(--navy); color:#fff; border:none;
+    border-radius:9px; font-weight:800; font-size:13.5px;}
+  .settings .note{font-size:11px; color:var(--sub); margin-top:8px; font-weight:600; line-height:1.6;}
+  .settingsToggle{width:100%; padding:11px; background:none; border:1px solid #c6ccd3; color:var(--sub);
+    border-radius:20px; font-weight:700; font-size:12.5px; margin-bottom:14px;}
+
+  .mapOverlay{position:fixed; inset:0; z-index:200; background:#fff; display:none; flex-direction:column;}
+  .mapOverlay.show{display:flex;}
+  .mapHeader{flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 8px) 14px 8px; background:var(--navy); color:#fff;}
+  .mapHeader .title{font-weight:800; font-size:14.5px;}
+  .closeMapBtn{background:rgba(255,255,255,.18); color:#fff; border:none; border-radius:20px;
+    padding:6px 14px; font-weight:800; font-size:12.5px;}
+  #watchMap{flex:1 1 auto; width:100%; background:#e6e9ed;}
+  .routePin{width:24px;height:24px;border-radius:50% 50% 50% 0;background:var(--navy);
+    transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;
+    box-shadow:0 1px 3px rgba(0,0,0,.4);}
+  .routePin.start{background:var(--green);}
+  .routePin.goal{background:var(--red);}
+  .routePin span{transform:rotate(45deg);color:#fff;font-weight:800;font-size:10.5px;}
+  .kidPin{width:30px;height:30px;border-radius:50%;background:#0a84ff;border:3px solid #fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.4);}
+
+  .hint{font-size:11px; color:var(--sub); line-height:1.6; padding:0 4px;}
+
+
+  /* ---- アプリの更新案内 ---- */
+  .updBar{
+    position:fixed; left:12px; right:12px; top:calc(env(safe-area-inset-top) + 10px);
+    z-index:500; display:none;
+    background:linear-gradient(135deg,#1c4a86,#2f6bb8); color:#fff;
+    border-radius:14px; padding:13px 15px; box-shadow:0 8px 26px rgba(10,20,42,.4);
+    animation:updIn .4s cubic-bezier(.2,.9,.3,1.25);
+  }
+  .updBar.show{display:flex; align-items:center; gap:11px;}
+  @keyframes updIn{from{transform:translateY(-130%); opacity:0}to{transform:translateY(0); opacity:1}}
+  .updBar .ic{flex:0 0 auto; font-size:22px;}
+  .updBar .tx{flex:1; min-width:0; font-size:12.5px; line-height:1.6; font-weight:700;}
+  .updBar .tx b{display:block; font-size:14px; margin-bottom:2px; color:#fff;}
+  .updBar button{flex:0 0 auto; border:none; border-radius:20px; font-weight:800;
+    font-size:12.5px; padding:9px 15px;}
+  .updBar .go{background:#fff; color:#12314f;}
+  .updBar .later{background:rgba(255,255,255,.2); color:#fff; padding:9px 11px;}
+  .verNote{font-size:10.5px; color:var(--sub); text-align:center; padding:6px 0 0; font-weight:600;}
+  .findPanel{position:fixed; inset:0; z-index:320; background:rgba(8,16,32,.55);
+    display:none; align-items:flex-end; justify-content:center; padding:18px;}
+  .findPanel.show{display:flex;}
+  .fpBox{background:#fff; border-radius:18px; padding:18px; width:100%; max-width:420px;
+    box-shadow:0 12px 34px rgba(0,0,0,.3);}
+  .fpTitle{font-size:16px; font-weight:800; color:var(--navy); margin-bottom:6px;}
+  .fpNote{font-size:12.5px; color:var(--sub); line-height:1.65; margin-bottom:14px;}
+  .fpBtn{display:block; width:100%; text-align:center; text-decoration:none;
+    padding:14px; border-radius:12px; font-weight:800; font-size:14.5px; margin-bottom:9px;
+    background:#eef2f7; color:var(--navy); border:1px solid #dbe2ea;}
+  .fpBtn.main{background:#0a84ff; color:#fff; border-color:#0a84ff;}
+  .fpBtn.cancel{background:none; border:none; color:var(--sub); font-size:13.5px; margin-bottom:0;}
+
+  .modalOverlay{position:fixed; inset:0; background:rgba(0,0,0,.45); display:none;
+    align-items:center; justify-content:center; z-index:300; padding:24px;}
+  .modalOverlay.show{display:flex;}
+  .modalBox{background:#fff; border-radius:16px; padding:20px; max-width:340px; width:100%;
+    box-shadow:0 8px 30px rgba(0,0,0,.25);}
+  .modalTitle{font-size:16px; font-weight:800; color:var(--text); margin-bottom:8px;}
+  .modalBody{font-size:13px; color:var(--sub); line-height:1.6; margin-bottom:18px;}
+  .modalButtons{display:flex; gap:10px;}
+  .modalButtons button{flex:1; padding:11px; border:none; border-radius:10px; font-weight:800; font-size:14px;}
+  .modalBtnSecondary{background:#e6e9ed; color:var(--navy);}
+  .modalBtnDanger{background:var(--red); color:#fff;}
+</style>
+<script src="../shared-config.js"></script>
+</head>
+<body>
+<div class="updBar" id="updBar"></div>
+
+<header>
+  <h1 id="appTitle">NW watcher</h1>
+  <div class="sub" id="appSub">ナイトウォーク見守り</div>
+</header>
+
+<main>
+  <div class="kidTabs" id="kidTabs" style="display:none;"></div>
+  <div class="updateBar err" id="updateBar">設定を読み込んでいます…</div>
+
+  <div class="bigCard">
+    <div class="lab">現在の状況</div>
+    <div class="status" id="statusText">—</div>
+    <div class="sub2" id="statusSub"></div>
+  </div>
+
+  <div class="row2">
+    <div class="miniCard">
+      <div class="lab">ゴール到着予想</div>
+      <div class="val" id="goalEta">—</div>
+    </div>
+    <div class="miniCard">
+      <div class="lab">予定との差</div>
+      <div class="val" id="goalDelta">—</div>
+    </div>
+  </div>
+
+  <div class="progWrap">
+    <div class="progLabel"><span id="progText">進捗</span><span id="progRemain"></span></div>
+    <div class="progBar"><div class="progFill" id="progFill"></div></div>
+  </div>
+
+  <div class="btnRow">
+    <button type="button" class="actBtn map" id="mapBtn">🗺️ 地図で見る</button>
+    <a class="actBtn find" id="findBtn" href="findmy://">📍 探す</a>
+  </div>
+  <div class="btnRow">
+    <button type="button" class="actBtn call" id="callBtn">📞 電話</button>
+    <button type="button" class="actBtn refresh" id="refreshBtn">🔄 更新</button>
+  </div>
+
+  <div class="listCard">
+    <div class="listHead">通過記録</div>
+    <div id="legList"></div>
+  </div>
+
+  <button type="button" class="settingsToggle" id="settingsToggle">⚙️ 設定を開く</button>
+
+  <div class="settings" id="settingsPanel" style="display:none;">
+    <div class="t">見守る子の設定</div>
+    <div id="kidList"></div>
+    <button type="button" class="addKidBtn" id="addKidBtn">＋ 子どもを追加</button>
+    <button type="button" id="saveBtn">保存</button>
+    <div class="note">
+      お子さんから届いたペアコードを入力してください。<br>
+      <b>複数のお子さんを登録すると、画面上部のタブで切り替えられます。</b><br>
+      設定はこの端末に保存されます。
+    </div>
+    <div class="t" style="margin-top:16px;">位置の確認方法</div>
+    <a class="fpBtn" href="findmy://">「探す」アプリを開く</a>
+    <a class="fpBtn" href="https://www.icloud.com/find/" target="_blank" rel="noopener">iCloudで探す</a>
+    <a class="fpBtn" href="https://www.google.com/android/find" target="_blank" rel="noopener">Googleで探す（Android端末）</a>
+    <div class="note">
+      ふだんは画面上の <b>📍 探す</b> をお使いください。<br>
+      開かない場合は、iPhoneのホーム画面から <b>「探す」アプリ</b> を直接開くのが確実です。
+    </div>
+
+    <div class="t" style="margin-top:16px;">記録の管理</div>
+    <button type="button" id="resetBtn" style="background:var(--red);">記録をリセット</button>
+    <div class="note">
+      スプレッドシートに記録された通過記録をすべて削除し、「出発前」の状態に戻します。<br>
+      子の端末（Night Walker）に入力された時刻は消えません。
+    </div>
+  </div>
+
+  <div class="verNote" id="verNote"></div>
+
+  <div class="hint">
+    ・1分ごとに自動で最新状況を取得します。「🔄 更新」で手動取得もできます。<br>
+    ・<b>更新は主に休憩地点ごとです。</b>お子さんが画面を消している間は送信が止まるため、1〜2時間ほど間があくのは正常です。<br>
+    ・<b>リアルタイムの現在地は「📍 探す」でご確認ください。</b>常時の正確な位置は、こちらが確実です。<br>
+    ・「🗺️ 地図で見る」は、最後に受信した位置をコース上に表示します。<br>
+    ・ペアコードは、お子さんのNight Walkerで作られたものを入力してください。
+  </div>
+</main>
+
+<div class="findPanel" id="findPanel"></div>
+
+<div class="mapOverlay" id="mapOverlay">
+  <div class="mapHeader">
+    <span class="title">コースと最終受信位置</span>
+    <button type="button" id="closeMapBtn" class="closeMapBtn">✕ 閉じる</button>
+  </div>
+  <div id="watchMap"></div>
+</div>
+
+<div class="modalOverlay" id="confirmOverlay">
+  <div class="modalBox">
+    <div class="modalTitle">記録をリセットしますか？</div>
+    <div class="modalBody">スプレッドシートに記録された通過記録をすべて削除し、「出発前」の状態に戻します。この操作は取り消せません。</div>
+    <div class="modalButtons">
+      <button type="button" id="modalCancelBtn" class="modalBtnSecondary">キャンセル</button>
+      <button type="button" id="modalConfirmBtn" class="modalBtnDanger">削除する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 計画データ(Night Walk と同一) ----------
+  // ==========================================================
+  //  行程データ（子アプリから送られてきたものを使う）
+  // ==========================================================
+  // 子が「行程設定」で変更すると、その内容が一緒に送られてくるため、
+  // 親側は何も設定しなくても自動的に同じ行程になる。
+  // まだ受信していない間は、この初期値を使う。
+  var DEFAULT_ROUTE = {
+    title: "2026 Night Walk in 伊勢",
+    date: "2026-08-01",
+    points: [
+      {name:"S:関ドライブイン",              lat:34.840872,  lng:136.403097},
+      {name:"①ファミマ大里睦合町",            lat:34.7781029, lng:136.4775564},
+      {name:"②偕楽公園",                     lat:34.7328178, lng:136.5071246},
+      {name:"③ファミマ高茶屋小森店",          lat:34.670612,  lng:136.5164222},
+      {name:"④ファミマみくも中道店",          lat:34.621893,  lng:136.515962},
+      {name:"⑤ローソン松阪鎌田町店",          lat:34.5824774, lng:136.5350306},
+      {name:"⑥JAみえなか本店",               lat:34.5475938, lng:136.580018},
+      {name:"⑦しまむら玉城店",               lat:34.5164187, lng:136.6341734},
+      {name:"⑧セカンドストリート伊勢小俣店",   lat:34.4933832, lng:136.6728243},
+      {name:"G:猿田彦神社",                  lat:34.467004,  lng:136.720526}
+    ],
+    dist: [11.0, 6.2, 7.5, 5.3, 5.0, 5.7, 6.1, 5.3, 6.3],
+    plans: [
+      { name:"9時着ペース",  start:"18:00",
+        legs:[ {arrive:"20:10",rest:20},{arrive:"21:50",rest:20},{arrive:"23:40",rest:20},
+               {arrive:"01:00",rest:20},{arrive:"02:20",rest:20},{arrive:"04:00",rest:20},
+               {arrive:"05:40",rest:20},{arrive:"07:10",rest:20},{arrive:"09:00",rest:0} ] },
+      { name:"8時半着ペース", start:"18:00",
+        legs:[ {arrive:"20:10",rest:20},{arrive:"21:50",rest:20},{arrive:"23:40",rest:20},
+               {arrive:"01:00",rest:20},{arrive:"02:20",rest:20},{arrive:"04:00",rest:20},
+               {arrive:"05:40",rest:20},{arrive:"07:10",rest:20},{arrive:"08:30",rest:0} ] }
+    ]
+  };
+
+  var route = JSON.parse(JSON.stringify(DEFAULT_ROUTE));
+
+  function timeAfter(baseDate, hhmm){
+    var pp = String(hhmm||"").split(":");
+    var hh = parseInt(pp[0],10), mm = parseInt(pp[1],10);
+    if(isNaN(hh)||isNaN(mm)) return null;
+    var d = new Date(baseDate.getTime());
+    d.setHours(hh, mm, 0, 0);
+    if(d.getTime() <= baseDate.getTime()) d.setDate(d.getDate()+1);
+    return d;
+  }
+
+  function buildPlan(cfg, planIdx){
+    var plan = cfg.plans[planIdx];
+    var out = [];
+    var base = new Date(cfg.date + "T00:00:00");
+    var sp = String(plan.start||"18:00").split(":");
+    var startD = new Date(base.getTime());
+    startD.setHours(parseInt(sp[0],10)||0, parseInt(sp[1],10)||0, 0, 0);
+
+    out.push({ id:0, name:cfg.points[0] ? cfg.points[0].name : "出発",
+               dist:null, speed:null, walkMin:0, restMin:0,
+               arriveDate:null, departDate:startD, type:"start" });
+
+    var prevDepart = startD;
+    var n = plan.legs.length;
+    for(var i=0;i<n;i++){
+      var leg = plan.legs[i];
+      var arriveD = timeAfter(prevDepart, leg.arrive);
+      if(!arriveD) arriveD = new Date(prevDepart.getTime()+60*60000);
+      var walkMin = (arriveD - prevDepart)/60000;
+      var dist = Number(cfg.dist[i]) || 0;
+      var isGoal = (i === n-1);
+      var rest = isGoal ? 0 : (Number(leg.rest)||0);
+      var departD = isGoal ? null : new Date(arriveD.getTime()+rest*60000);
+      out.push({
+        id: i+1,
+        name: cfg.points[i+1] ? cfg.points[i+1].name : ("地点"+(i+1)),
+        dist: dist,
+        speed: (walkMin>0 && dist>0) ? dist/(walkMin/60) : null,
+        walkMin: walkMin, restMin: rest,
+        arriveDate: arriveD, departDate: departD,
+        type: isGoal ? "goal" : "stop"
+      });
+      prevDepart = departD;
+    }
+    return out;
+  }
+
+  var PLAN_NORMAL = buildPlan(route, 0);
+  var PLAN_FAST   = buildPlan(route, 1);
+
+  var COORDS = {};
+  function rebuildCoords(){
+    COORDS = {};
+    for(var i=0;i<route.points.length;i++){
+      var pt = route.points[i];
+      COORDS[i] = { lat:Number(pt.lat), lng:Number(pt.lng),
+                    label: pt.name.replace(/^[SG]:/,"").replace(/^[①②③④⑤⑥⑦⑧⑨⑩]/,"") };
+    }
+  }
+  rebuildCoords();
+
+  // 子から届いた行程を反映する
+  function applyReceivedRoute(cfg){
+    if(!cfg || !cfg.points || !cfg.plans || !cfg.dist) return false;
+    if(JSON.stringify(cfg) === JSON.stringify(route)) return false;  // 変化なし
+    route = cfg;
+    PLAN_NORMAL = buildPlan(route, 0);
+    PLAN_FAST   = buildPlan(route, 1);
+    rebuildCoords();
+    if(mapInstance){ try{ mapInstance.remove(); }catch(e){} mapInstance = null; kidMarker = null; }
+    var t = document.getElementById("appTitle");
+    if(t) t.textContent = route.title || "NW watcher";
+    var sub = document.getElementById("appSub");
+    if(sub && route.points.length>1){
+      sub.textContent = route.points[0].name.replace(/^S:/,"") + " → "
+        + route.points[route.points.length-1].name.replace(/^G:/,"");
+    }
+    return true;
+  }
+
+  // iPhone専用の機能（「探す」など）は、他の端末では代わりのものを開く
+  function isIOS(){
+    var ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/.test(ua)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function pinLabel(id){
+    var last = route.points.length - 1;
+    if(id===0) return "S";
+    if(id===last) return "G";
+    var circled = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫"];
+    return circled[id-1] || String(id);
+  }
+
+  // ---------- 設定 ----------
+  // 送信先（Apps Script ウェブアプリURL）。設定済み。
+  //   変更する場合は、下の1行だけ書き換えてください。利用者からは見えません。
+  var DEFAULT_WATCH_URL = "https://script.google.com/macros/s/AKfycbzThRavDjZb_SnOh1jfFOTtciuD1ODOcxMCa24CJAM48R4ubtMSxYkY_WNPFUtsLuAs/exec";
+  function defaultWatchUrl(){
+    return (DEFAULT_WATCH_URL.indexOf("__") === 0) ? "" : DEFAULT_WATCH_URL;
+  }
+
+  var K_KIDS="nwwatcher_kids";
+  var K_PAIR="nwwatcher_pair", K_TEL="nwwatcher_tel";   // 旧形式（引き継ぎ用）
+  function lsGet(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  // 取得先URLはアプリに埋め込み済み。利用者が触る必要はない。
+  var cfgUrl = defaultWatchUrl();
+
+  // 見守る子の一覧。1人でも複数でも同じ形で持つ。
+  //   [{pair:"NW-XXXXXX", name:"", tel:""}, ...]
+  function loadKids(){
+    try{
+      var raw = localStorage.getItem(K_KIDS);
+      if(raw){
+        var a = JSON.parse(raw);
+        if(a && a.length) return a;
+      }
+    }catch(e){}
+    // 旧形式（1人ぶん）からの引き継ぎ
+    var oldPair = lsGet(K_PAIR);
+    if(oldPair) return [{pair:oldPair, name:"", tel:lsGet(K_TEL)}];
+    return [{pair:"", name:"", tel:""}];
+  }
+  function saveKids(){
+    try{ localStorage.setItem(K_KIDS, JSON.stringify(kids)); }catch(e){}
+  }
+  var kids = loadKids();
+  var activeKid = 0;
+  function curKid(){ return kids[activeKid] || {pair:"",name:"",tel:""}; }
+  // 子ごとの受信データを保持する（切り替えを速くするため）
+  var dataByPair = {};
+
+  // ---------- 時刻ユーティリティ ----------
+  function pad2(n){ return (n<10?"0":"")+n; }
+  function fmtTime(d){ return d ? pad2(d.getHours())+":"+pad2(d.getMinutes()) : "--:--"; }
+  function fmtDurationMin(min){
+    if(min===null||min===undefined||isNaN(min)) return "--";
+    min=Math.round(min);
+    var h=Math.floor(Math.abs(min)/60), m=Math.abs(min)%60;
+    return (min<0?"-":"")+(h>0?h+"時間":"")+m+"分";
+  }
+  function fmtDelta(minutes){
+    if(minutes===null||minutes===undefined||isNaN(minutes)) return null;
+    var m=Math.round(minutes);
+    if(m===0) return {text:"予定通り", cls:"flat"};
+    if(m<0) return {text:(-m)+"分早い", cls:"ahead"};
+    return {text:m+"分遅れ", cls:"behind"};
+  }
+  function combineWithBestDate(hhmm, refDate){
+    if(!hhmm || !refDate) return null;
+    var pp=hhmm.split(":");
+    var hh=parseInt(pp[0],10), mm=parseInt(pp[1],10);
+    if(isNaN(hh)||isNaN(mm)) return null;
+    var best=null, bestDiff=Infinity;
+    [-1,0,1].forEach(function(off){
+      var d=new Date(refDate.getTime());
+      d.setDate(d.getDate()+off);
+      d.setHours(hh,mm,0,0);
+      var diff=Math.abs(d.getTime()-refDate.getTime());
+      if(diff<bestDiff){ bestDiff=diff; best=d; }
+    });
+    return best;
+  }
+
+  // ---------- 進捗計算(Night Walk と同一ロジック) ----------
+  var PLAN = PLAN_NORMAL;
+  var actuals = {};
+
+  function computeSchedule(){
+    var rows=[], refDepart=null, paceSum=0, paceCount=0, paceFactor=1, lastActualIdx=-1;
+    var startIsActual = false;   // 実際の出発時刻が記録されているか
+    for(var i=0;i<PLAN.length;i++){
+      var p=PLAN[i], act=actuals[p.id]||{};
+      if(p.type==="start"){
+        var ad0=act.depart?combineWithBestDate(act.depart,p.departDate):null;
+        var eff=ad0||p.departDate;
+        startIsActual = !!ad0;
+        refDepart=eff;
+        if(ad0) lastActualIdx=i;
+        rows.push({plan:p, plannedArrive:null, plannedDepart:p.departDate,
+          actualArrive:null, actualDepart:ad0, displayDepart:eff,
+          predictedArrive:null, deltaWalkMin:null, walkActualMin:null});
+        continue;
+      }
+      var plannedArrive=p.arriveDate, plannedDepart=p.departDate;
+      // 日付の決め方：直前の出発時刻を基準にする（計画と実際が離れていても正しく解釈するため）
+      var arriveBase = refDepart || plannedArrive;
+      var actualArrive=act.arrive?combineWithBestDate(act.arrive,arriveBase):null;
+      if(actualArrive && refDepart && actualArrive.getTime() < refDepart.getTime()){
+        actualArrive = new Date(actualArrive.getTime() + 24*60*60000);
+      }
+      var predictedArrive=refDepart?new Date(refDepart.getTime()+p.walkMin*60000*paceFactor):null;
+      var walkActualMin=null, deltaWalkMin=null;
+      if(actualArrive&&refDepart){
+        walkActualMin=(actualArrive.getTime()-refDepart.getTime())/60000;
+        deltaWalkMin=walkActualMin-p.walkMin;
+        // 出発を記録していない状態の最初の区間は、計画出発時刻との差が誤差になるため学習に使わない
+        var usable = (walkActualMin > 0) && (startIsActual || i > 1);
+        if(usable){
+          var ratio=p.walkMin>0?(walkActualMin/p.walkMin):1;
+          ratio=Math.max(0.5,Math.min(2.0,ratio));
+          paceSum+=ratio; paceCount++; paceFactor=paceSum/paceCount;
+        } else {
+          walkActualMin=null; deltaWalkMin=null;
+        }
+        lastActualIdx=i;
+      }
+      var actualDepartUser=null;
+      if(p.type!=="goal"){
+        actualDepartUser=act.depart?combineWithBestDate(act.depart,plannedDepart):null;
+        if(act.depart) lastActualIdx=i;
+      }
+      var eff2=null;
+      if(p.type!=="goal"){
+        eff2=actualDepartUser||(actualArrive?new Date(actualArrive.getTime()+p.restMin*60000):null);
+      }
+      var displayDepart;
+      if(p.type==="goal") displayDepart=null;
+      else if(eff2) displayDepart=eff2;
+      else displayDepart=new Date(predictedArrive.getTime()+p.restMin*60000);
+      rows.push({plan:p, plannedArrive:plannedArrive, plannedDepart:plannedDepart,
+        actualArrive:actualArrive, actualDepart:actualDepartUser, displayDepart:displayDepart,
+        predictedArrive:predictedArrive, deltaWalkMin:deltaWalkMin, walkActualMin:walkActualMin});
+      refDepart=displayDepart;
+    }
+    return {rows:rows, paceFactor:paceFactor, lastActualIdx:lastActualIdx};
+  }
+
+  // ---------- 受信データ ----------
+  var latest = null;      // 表示中の子の最新レコード
+  var lastFetchOk = false;
+
+  // 全員ぶんをまとめて取りに行き、表示中の子を描画する
+  function fetchStatus(){
+    var valid = kids.filter(function(k){ return k.pair && k.pair.length >= 6; });
+    if(!cfgUrl || !valid.length){
+      setUpdateBar("err", "設定が未完了です。下の「⚙️ 設定を開く」からペアコードを入力してください。");
+      renderKidTabs();
+      return;
+    }
+    var pending = valid.length;
+    valid.forEach(function(k){
+      var url = cfgUrl + (cfgUrl.indexOf("?")>=0 ? "&" : "?") + "pair=" + encodeURIComponent(k.pair);
+      fetch(url, {method:"GET"})
+        .then(function(r){ return r.json(); })
+        .then(function(data){
+          if(data && data.ok && !data.empty){
+            dataByPair[k.pair] = data;
+            // 名前が未設定なら、子が登録した名前を使う
+            if(!k.name && data.name){ k.name = data.name; saveKids(); }
+          } else if(data && data.ok && data.empty){
+            dataByPair[k.pair] = {empty:true};
+          } else {
+            dataByPair[k.pair] = {error:(data && data.error) || "応答が不正です"};
+          }
+        })
+        .catch(function(){ dataByPair[k.pair] = {error:"通信できませんでした"}; })
+        .then(function(){
+          pending--;
+          if(pending === 0) showActiveKid();
+        });
+    });
+  }
+
+  // 表示中の子のデータを画面に反映する
+  function showActiveKid(){
+    renderKidTabs();
+    var k = curKid();
+    var d = dataByPair[k.pair];
+
+    if(!k.pair){
+      setUpdateBar("err", "ペアコードが未設定です。「⚙️ 設定を開く」から入力してください。");
+      clearDisplay(); latest=null; return;
+    }
+    if(!d){
+      setUpdateBar("err", "取得しています…");
+      return;
+    }
+    if(d.error){
+      setUpdateBar("err", "取得できませんでした（"+d.error+"）");
+      lastFetchOk=false; return;
+    }
+    if(d.empty){
+      setUpdateBar("err", "まだ記録がありません。子の端末のNight Walkerから送信されると表示されます。");
+      lastFetchOk=false; latest=null; clearDisplay(); return;
+    }
+
+    latest = d;
+    lastFetchOk = true;
+    applyReceivedRoute(d.route);        // 子が行程を変えていれば追従する
+    actuals = d.actuals || {};
+    PLAN = (d.planKey==="fast") ? PLAN_FAST : PLAN_NORMAL;
+    render();
+  }
+
+  // 子が2人以上いるときだけ、切り替えタブを出す
+  function renderKidTabs(){
+    var el = document.getElementById("kidTabs");
+    if(!el) return;
+    if(kids.length < 2){ el.style.display="none"; el.innerHTML=""; return; }
+    var h = "";
+    for(var i=0;i<kids.length;i++){
+      var k = kids[i];
+      var label = k.name || k.pair || ("子ども"+(i+1));
+      var d = dataByPair[k.pair];
+      var mark = "";
+      if(d && !d.error && !d.empty && d.updatedAt){
+        var ago = minutesAgo(d.updatedAt);
+        if(ago !== null) mark = (ago < 60) ? (Math.round(ago)+"分前") : (Math.floor(ago/60)+"時間前");
+      } else if(d && d.empty){ mark = "記録なし";
+      } else if(d && d.error){ mark = "取得失敗"; }
+      h += '<button type="button" data-kid="'+i+'" class="'+(i===activeKid?"active":"")+'">'
+        + '<span class="kn">'+escKid(label)+'</span>'
+        + (mark ? '<span class="km">'+escKid(mark)+'</span>' : '')
+        + '</button>';
+    }
+    el.innerHTML = h;
+    el.style.display = "flex";
+    Array.prototype.forEach.call(el.querySelectorAll("[data-kid]"), function(b){
+      b.addEventListener("click", function(){
+        activeKid = parseInt(this.getAttribute("data-kid"),10);
+        showActiveKid();
+      });
+    });
+  }
+  function escKid(v){
+    return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function setUpdateBar(cls, text){
+    var el=document.getElementById("updateBar");
+    el.className="updateBar "+cls;
+    el.textContent=text;
+  }
+
+  function minutesAgo(iso){
+    var t=new Date(iso).getTime();
+    if(isNaN(t)) return null;
+    return (Date.now()-t)/60000;
+  }
+
+  // ---------- 描画 ----------
+  function render(){
+    if(!latest) return;
+    var sched=computeSchedule();
+    var rows=sched.rows;
+
+    // 最終更新（PWAでは画面を消すと送信が止まるため、更新間隔が空くのは正常。
+    // 不要な不安を与えないよう、遅延の警告表示は行わない）
+    var ago=minutesAgo(latest.updatedAt);
+    if(ago===null){
+      setUpdateBar("err","最終更新の時刻が読み取れません");
+    } else {
+      var agoTxt;
+      if(ago<1) agoTxt="たった今";
+      else if(ago<60) agoTxt=Math.round(ago)+"分前";
+      else {
+        var h=Math.floor(ago/60), m=Math.round(ago%60);
+        agoTxt=h+"時間"+(m>0?m+"分":"")+"前";
+      }
+      var who = latest.name ? latest.name+"さん・" : "";
+      setUpdateBar("fresh", who+"最終更新 "+agoTxt);
+    }
+
+    // 現在の状況
+    var lastIdx=sched.lastActualIdx;
+    var statusText="出発前", statusSub="";
+    if(lastIdx>=0){
+      var r=rows[lastIdx];
+      if(r.plan.type==="start"){
+        statusText="スタート地点を出発";
+        statusSub="次は "+PLAN[1].name;
+      } else if(r.actualDepart){
+        statusText=r.plan.name+" を出発";
+        var nx=PLAN[lastIdx+1];
+        statusSub= nx ? ("次は "+nx.name+"（"+(nx.dist?nx.dist.toFixed(1)+"km":"")+"）") : "";
+      } else if(r.actualArrive){
+        statusText=r.plan.name+" に到着";
+        statusSub= (r.plan.type==="goal") ? "ゴールしました" : "休憩中（予定 "+r.plan.restMin+"分）";
+      }
+    }
+    document.getElementById("statusText").textContent=statusText;
+    document.getElementById("statusSub").textContent=statusSub;
+
+    // ゴール予想
+    var goalRow=rows[rows.length-1];
+    var goalPredicted=goalRow.actualArrive||goalRow.predictedArrive;
+    document.getElementById("goalEta").textContent=fmtTime(goalPredicted);
+    var goalPlan=PLAN[PLAN.length-1];
+    var goalRaw = (goalPredicted && goalPlan && goalPlan.arriveDate)
+      ? (goalPredicted-goalPlan.arriveDate)/60000 : null;
+    var gd = (goalRaw !== null && Math.abs(goalRaw) <= 180) ? fmtDelta(goalRaw) : null;
+    var gdEl=document.getElementById("goalDelta");
+    gdEl.textContent= gd ? gd.text : "—";
+    gdEl.className="val"+(gd&&gd.cls!=="flat"?" "+gd.cls:"");
+
+    // 進捗
+    var doneCount=0, doneKm=0, totalKm=0;
+    for(var i=1;i<PLAN.length;i++){
+      totalKm+=PLAN[i].dist||0;
+      if(rows[i].actualArrive){ doneCount++; doneKm+=PLAN[i].dist||0; }
+    }
+    var pct= totalKm>0 ? (doneKm/totalKm*100) : 0;
+    document.getElementById("progFill").style.width=pct.toFixed(1)+"%";
+    document.getElementById("progText").textContent="通過 "+doneCount+" / "+(PLAN.length-1)+" 地点";
+    document.getElementById("progRemain").textContent="残り 約"+(totalKm-doneKm).toFixed(1)+"km";
+
+    // 通過記録リスト
+    var firstUn=-1;
+    for(var j=1;j<rows.length;j++){ if(!rows[j].actualArrive){ firstUn=j; break; } }
+    var html="";
+    for(var k=0;k<rows.length;k++){
+      var row=rows[k], p=row.plan;
+      var cls="legRow";
+      if(k===0 ? !!row.actualDepart : !!row.actualArrive) cls+=" done";
+      else if(k===firstUn) cls+=" nowNext";
+      var times="";
+      if(k===0){
+        times="出発 "+(row.actualDepart?fmtTime(row.actualDepart):"予定 "+fmtTime(row.plannedDepart));
+      } else {
+        var a = row.actualArrive ? "着 "+fmtTime(row.actualArrive) : "着予想 "+fmtTime(row.predictedArrive);
+        var d = "";
+        if(p.type!=="goal"){
+          d = row.actualDepart ? " / 発 "+fmtTime(row.actualDepart) : "";
+        }
+        times = a + d + "（予定 "+fmtTime(row.plannedArrive)+"）";
+      }
+      var dl=null;
+      if(k>0 && row.actualArrive && row.plannedArrive){
+        dl=fmtDelta((row.actualArrive-row.plannedArrive)/60000);
+      }
+      html+='<div class="'+cls+'">'
+        + '<div class="legPin">'+pinLabel(p.id)+'</div>'
+        + '<div class="legInfo"><div class="legName">'+p.name+'</div><div class="legTimes">'+times+'</div></div>'
+        + (dl?'<div class="legDelta '+dl.cls+'">'+dl.text+'</div>':'')
+        + '</div>';
+    }
+    document.getElementById("legList").innerHTML=html;
+  }
+
+  // ---------- 地図 ----------
+  var mapInstance=null, kidMarker=null, routeLayer=null;
+
+  function ensureMap(){
+    if(typeof L==="undefined") return;
+    if(!mapInstance){
+      mapInstance=L.map("watchMap",{attributionControl:false});
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18}).addTo(mapInstance);
+      L.control.attribution({prefix:false}).addAttribution("© OpenStreetMap").addTo(mapInstance);
+      routeLayer=L.layerGroup().addTo(mapInstance);
+    }
+    redrawRouteOnMap();
+  }
+
+  function redrawRouteOnMap(){
+    if(!mapInstance || !routeLayer) return;
+    routeLayer.clearLayers(); // 古いピンとルート線を全部消す
+
+    var latlngs=[];
+    Object.keys(COORDS).map(Number).sort(function(a,b){return a-b;}).forEach(function(id){
+      var c=COORDS[id];
+      var lastId=route.points.length-1;
+      var cls="routePin"+(id===0?" start":(id===lastId?" goal":""));
+      var icon=L.divIcon({className:"", html:'<div class="'+cls+'"><span>'+pinLabel(id)+'</span></div>',
+        iconSize:[24,24], iconAnchor:[12,24], popupAnchor:[0,-22]});
+      L.marker([c.lat,c.lng],{icon:icon}).addTo(routeLayer).bindPopup("<b>"+c.label+"</b>");
+      latlngs.push([c.lat,c.lng]);
+    });
+
+    if(latlngs.length>=2){
+      L.polyline(latlngs,{color:"#1b3a5c",weight:4,opacity:.75}).addTo(routeLayer);
+      mapInstance.fitBounds(latlngs,{padding:[24,24]});
+    }
+    // 子の最終受信位置
+    if(latest && latest.lat!=null && latest.lng!=null){
+      var icon2=L.divIcon({className:"", html:'<div class="kidPin"></div>', iconSize:[30,30], iconAnchor:[15,15], popupAnchor:[0,-16]});
+      var ago=minutesAgo(latest.updatedAt);
+      var label=(latest.name||"現在地")+"（"+(ago!==null?Math.round(ago)+"分前":"時刻不明")+"）";
+      if(kidMarker){
+        kidMarker.setLatLng([latest.lat,latest.lng]);
+        kidMarker.setPopupContent("<b>"+label+"</b>");
+      } else {
+        kidMarker=L.marker([latest.lat,latest.lng],{icon:icon2}).addTo(mapInstance).bindPopup("<b>"+label+"</b>");
+      }
+      mapInstance.setView([latest.lat,latest.lng], 14);
+    }
+  }
+
+  // ---------- イベント ----------
+  document.getElementById("mapBtn").addEventListener("click", function(){
+    document.getElementById("mapOverlay").classList.add("show");
+    ensureMap();
+    setTimeout(function(){ if(mapInstance) mapInstance.invalidateSize(); }, 50);
+  });
+  document.getElementById("closeMapBtn").addEventListener("click", function(){
+    document.getElementById("mapOverlay").classList.remove("show");
+  });
+  // ---------- 現在地を探す ----------
+  // ホーム画面から起動したPWAでは location.href によるアプリ起動が効かないことがあるため、
+  // リンクを作ってクリックする方式にする。開かなかった場合に備え、選択肢も表示する。
+  function openExternal(url){
+    try{
+      var a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return true;
+    }catch(e){
+      try{ window.location.href = url; return true; }catch(e2){ return false; }
+    }
+  }
+
+  // ホーム画面から起動したPWAでは、iOSが「探す」アプリの起動を受け付けないことがある。
+  // 確実に開けるのはブラウザで動くiCloudのため、そちらを主な手段として案内する。
+  function showFindPanel(){
+    var el = document.getElementById("findPanel");
+    if(!el) return;
+    var ios = isIOS();
+    el.innerHTML =
+      '<div class="fpBox">'
+      + '<div class="fpTitle">現在地を確認する</div>'
+      + '<div class="fpNote">'
+      + 'iCloudはブラウザで開くため確実です。<br>'
+      + 'お子さんのApple IDでログインしてください。'
+      + '</div>'
+      + '<a class="fpBtn main" href="https://www.icloud.com/find/" target="_blank" rel="noopener">iCloudで探す（おすすめ）</a>'
+      + (ios ? '<button type="button" class="fpBtn" id="fpFindMy">「探す」アプリを開いてみる</button>' : '')
+      + '<a class="fpBtn" href="https://www.google.com/android/find" target="_blank" rel="noopener">Googleで探す（Android端末向け）</a>'
+      + '<div class="fpNote" id="fpMsg" style="margin:2px 0 10px"></div>'
+      + '<button type="button" class="fpBtn cancel" id="fpClose">閉じる</button>'
+      + '</div>';
+    el.className = "findPanel show";
+
+    var fm = document.getElementById("fpFindMy");
+    if(fm) fm.addEventListener("click", function(){
+      var msg = document.getElementById("fpMsg");
+      // 起動できたかは判定できないため、開かなかった場合の案内を残す
+      if(msg) msg.textContent = "開かない場合は、上の「iCloudで探す」をお使いください。";
+      try{ window.location.href = "findmy://"; }catch(e){}
+      setTimeout(function(){ try{ openExternal("findmy://"); }catch(e){} }, 120);
+    });
+    document.getElementById("fpClose").addEventListener("click", function(){
+      el.className = "findPanel";
+    });
+    el.addEventListener("click", function(ev){
+      if(ev.target === el) el.className = "findPanel";
+    });
+  }
+
+  // 「📍 探す」はリンク（aタグ）にしてあり、リンク先は findmy:// を指している。
+  // JavaScript から開こうとするとiOSに拒まれるため、利用者が直接タップする形にしている。
+  // Android等では「探す」アプリが無いので、リンク先を差し替える。
+  (function(){
+    var fb = document.getElementById("findBtn");
+    if(!fb) return;
+    if(!isIOS()){
+      fb.setAttribute("href", "https://www.google.com/android/find");
+      fb.setAttribute("target", "_blank");
+      fb.setAttribute("rel", "noopener");
+    }
+  })();
+  document.getElementById("callBtn").addEventListener("click", function(){
+    var tel = curKid().tel;
+    if(!tel){
+      setUpdateBar("err","電話番号が未設定です。設定から登録してください。");
+      return;
+    }
+    window.location.href="tel:"+tel;
+  });
+  document.getElementById("refreshBtn").addEventListener("click", function(){ fetchStatus(); });
+
+  document.getElementById("settingsToggle").addEventListener("click", function(){
+    var p=document.getElementById("settingsPanel");
+    var show=p.style.display==="none";
+    p.style.display= show ? "" : "none";
+    this.textContent= show ? "⚙️ 設定を閉じる" : "⚙️ 設定を開く";
+  });
+  // 設定画面の「見守る子」一覧を描く
+  function renderKidList(){
+    var el = document.getElementById("kidList");
+    if(!el) return;
+    var h = "";
+    for(var i=0;i<kids.length;i++){
+      var k = kids[i];
+      h += '<div class="kidRow">'
+        + '<div class="hd"><span class="n">'+(i+1)+'人目'+(k.name?"（"+escKid(k.name)+"）":"")+'</span>'
+        + (kids.length>1 ? '<button type="button" class="del" data-delkid="'+i+'">×</button>' : '')
+        + '</div>'
+        + '<input type="text" data-kid="'+i+'" data-f="pair" placeholder="ペアコード（例：NW-8F3K2Q）" value="'+escKid(k.pair)+'">'
+        + '<input type="text" data-kid="'+i+'" data-f="tel" inputmode="tel" placeholder="電話番号（例：09012345678）" value="'+escKid(k.tel)+'">'
+        + '</div>';
+    }
+    el.innerHTML = h;
+    Array.prototype.forEach.call(el.querySelectorAll("[data-kid]"), function(inp){
+      inp.addEventListener("change", function(){
+        var i = parseInt(this.getAttribute("data-kid"),10);
+        var f = this.getAttribute("data-f");
+        var v = this.value.trim();
+        if(f === "pair"){ v = v.toUpperCase(); this.value = v; }
+        kids[i][f] = v;
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll("[data-delkid]"), function(b){
+      b.addEventListener("click", function(){
+        var i = parseInt(this.getAttribute("data-delkid"),10);
+        kids.splice(i,1);
+        if(activeKid >= kids.length) activeKid = kids.length-1;
+        saveKids(); renderKidList(); renderKidTabs();
+      });
+    });
+  }
+
+  document.getElementById("addKidBtn").addEventListener("click", function(){
+    if(kids.length >= 5){
+      setUpdateBar("err","登録できるのは5人までです。");
+      return;
+    }
+    kids.push({pair:"", name:"", tel:""});
+    renderKidList();
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", function(){
+    // 入力欄の内容を取り込む（変更イベントが走っていない場合に備える）
+    var el = document.getElementById("kidList");
+    Array.prototype.forEach.call(el.querySelectorAll("[data-kid]"), function(inp){
+      var i = parseInt(inp.getAttribute("data-kid"),10);
+      var f = inp.getAttribute("data-f");
+      var v = inp.value.trim();
+      if(f === "pair") v = v.toUpperCase();
+      if(kids[i]) kids[i][f] = v;
+    });
+    // 空の行は捨てる（1人も残らない場合は空欄を1つ残す）
+    kids = kids.filter(function(k){ return k.pair; });
+    if(!kids.length) kids = [{pair:"", name:"", tel:""}];
+    if(activeKid >= kids.length) activeKid = 0;
+    saveKids();
+    renderKidList();
+    dataByPair = {};
+    setUpdateBar("err","保存しました。取得しています…");
+    fetchStatus();
+  });
+
+  // ---------- 記録のリセット ----------
+  // WKWebView では標準の confirm() が表示されないため、独自の確認画面を使う
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    if(!cfgUrl || !curKid().pair){
+      setUpdateBar("err","先にペアコードを保存してください。");
+      return;
+    }
+    document.getElementById("confirmOverlay").classList.add("show");
+  });
+  document.getElementById("modalCancelBtn").addEventListener("click", function(){
+    document.getElementById("confirmOverlay").classList.remove("show");
+  });
+  document.getElementById("modalConfirmBtn").addEventListener("click", function(){
+    document.getElementById("confirmOverlay").classList.remove("show");
+    setUpdateBar("err","リセットしています…");
+    var url = cfgUrl + (cfgUrl.indexOf("?")>=0 ? "&" : "?")
+      + "pair=" + encodeURIComponent(curKid().pair) + "&action=reset";
+    fetch(url, {method:"GET"})
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        if(data && data.ok){
+          latest = null;
+          delete dataByPair[curKid().pair];
+          actuals = {};
+          if(kidMarker && mapInstance){ mapInstance.removeLayer(kidMarker); kidMarker = null; }
+          clearDisplay();
+          setUpdateBar("err","記録をリセットしました。");
+        } else {
+          setUpdateBar("err","リセットできませんでした（"+((data&&data.error)||"応答が不正です")+"）");
+        }
+      })
+      .catch(function(){ setUpdateBar("err","通信できませんでした。電波状況をご確認ください。"); });
+  });
+
+  // リセット後、画面を初期状態に戻す
+  function clearDisplay(){
+    document.getElementById("statusText").textContent="出発前";
+    document.getElementById("statusSub").textContent="";
+    document.getElementById("goalEta").textContent="—";
+    var gd=document.getElementById("goalDelta");
+    gd.textContent="—"; gd.className="val";
+    document.getElementById("progFill").style.width="0%";
+    document.getElementById("progText").textContent="進捗";
+    document.getElementById("progRemain").textContent="";
+    document.getElementById("legList").innerHTML="";
+  }
+
+  // ---------- 初期表示 ----------
+  renderKidList();
+  renderKidTabs();
+  fetchStatus();
+  setInterval(fetchStatus, 60*1000);
+
+
+  // ==========================================================
+  //  アプリの更新
+  // ==========================================================
+  // 同じ場所に置いた version.json を見て、新しい版があれば知らせる。
+  // 「更新」を押すと、保存済みの表示データを消してから読み込み直す。
+  // 入力した記録や設定（localStorage）は消さない。
+  function esc(v){
+    return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  var APP_VERSION = "3.3.1";
+  var VER_SKIP_KEY = "nwwatcher_skipver";
+
+  function showUpdateBar(newVer, notes){
+    var el = document.getElementById("updBar");
+    if(!el) return;
+    el.innerHTML =
+      '<div class="ic">🎁</div>'
+      + '<div class="tx"><b>新しいバージョンがあります</b>'
+      + 'v' + esc(APP_VERSION) + ' → v' + esc(newVer)
+      + (notes ? '<br>' + esc(notes) : '') + '</div>'
+      + '<button type="button" class="later" id="updLater">後で</button>'
+      + '<button type="button" class="go" id="updGo">更新</button>';
+    el.className = "updBar show";
+
+    document.getElementById("updLater").addEventListener("click", function(){
+      try{ localStorage.setItem(VER_SKIP_KEY, newVer); }catch(e){}
+      el.className = "updBar";
+    });
+    document.getElementById("updGo").addEventListener("click", function(){
+      el.innerHTML = '<div class="ic">⏳</div><div class="tx"><b>更新しています…</b>そのままお待ちください</div>';
+      doUpdate();
+    });
+  }
+
+  function doUpdate(){
+    try{ localStorage.removeItem(VER_SKIP_KEY); }catch(e){}
+    var jobs = [];
+    // 保存された表示データを消す（記録や設定は消さない）
+    if(window.caches && caches.keys){
+      jobs.push(caches.keys().then(function(ks){
+        return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+      }).catch(function(){}));
+    }
+    // 旧版を配っている裏方を止める
+    if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+        return Promise.all(rs.map(function(r){ return r.unregister(); }));
+      }).catch(function(){}));
+    }
+    Promise.all(jobs).then(function(){
+      setTimeout(function(){
+        // 同じURLだと古い内容が使われることがあるため、印を付けて読み込み直す
+        var u = location.href.split("#")[0].split("?")[0];
+        location.replace(u + "?v=" + Date.now());
+      }, 350);
+    });
+  }
+
+  function checkUpdate(){
+    var url = "../version.json?t=" + Date.now();
+    var opt = { cache: "no-store" };
+    fetch(url, opt).then(function(r){
+      if(!r.ok) throw new Error("no version file");
+      return r.json();
+    }).then(function(v){
+      if(!v || !v.version) return;
+      if(v.version === APP_VERSION) return;
+      var skipped = "";
+      try{ skipped = localStorage.getItem(VER_SKIP_KEY) || ""; }catch(e){}
+      if(skipped === v.version) return;   // 「後で」を選んだ版は出さない
+      showUpdateBar(v.version, v.notes || "");
+    }).catch(function(){ /* 圏外などでは何もしない */ });
+  }
+
+  // ---------- サービスワーカー（オフライン動作用） ----------
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+  if (window.NW_CONFIG) {
+    NW_CONFIG.load("../config.json", DEFAULT_ROUTE, function(cfg){
+      if (cfg && cfg.points && cfg.plans && cfg.dist) {
+        if (applyReceivedRoute(cfg)) {
+          PLAN = (latest && latest.planKey === "fast") ? PLAN_FAST : PLAN_NORMAL;
+          if (latest) render();
+          redrawRouteOnMap();
+        }
+      }
+    });
+  }
+  var vn = document.getElementById("verNote");
+  if(vn) vn.textContent = "NW watcher v" + APP_VERSION;
+  checkUpdate();
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") checkUpdate();
+  });
+  // 表示が古くならないよう、受信済みデータの経過時間表示だけは30秒ごとに更新する
+  setInterval(function(){ if(latest) render(); }, 30*1000);
+
+  // テスト用にエクスポート
+  if(typeof module!=="undefined"&&module.exports){
+    module.exports={PLAN_NORMAL:PLAN_NORMAL, PLAN_FAST:PLAN_FAST};
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3438 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Night Walker">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a142a">
+<title>Night Walker</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+<link rel="shortcut icon" href="./icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root{
+    --navy:#1b3a5c;
+    --navy-light:#2c5580;
+    --bg:#f4f6f8;
+    --card:#ffffff;
+    --line:#e0e4e8;
+    --text:#1c1f24;
+    --sub:#6b7280;
+    --green:#1e8e3e;
+    --red:#c62828;
+    --amber:#b8860b;
+    --surface-soft:#eef4fa;
+    --surface-alt:#f7f9fb;
+    --input-bg:#fbfcfd;
+    --input-border:#cbd2d9;
+    --tab-bg:#e6e9ed;
+  }
+  /* 夜間モード（ダークモード） */
+  body.dark{
+    --navy:#6aa9e8;
+    --navy-light:#2c5580;
+    --bg:#0b1220;
+    --card:#151f33;
+    --line:#27354f;
+    --text:#eef2f7;
+    --sub:#9aa7bd;
+    --green:#2fbe61;
+    --red:#ef5350;
+    --amber:#f5b72f;
+    --surface-soft:#1a2a45;
+    --surface-alt:#111a2c;
+    --input-bg:#0f172a;
+    --input-border:#334563;
+    --tab-bg:#1c2940;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+    -webkit-text-size-adjust:100%;}
+  body{padding-bottom:env(safe-area-inset-bottom);}
+
+  /* header と nav.tabs をひとまとめに sticky 化してズレを防ぐ */
+  .topSticky{
+    position:sticky; top:0; z-index:20;
+    background:var(--bg);
+    box-shadow:0 2px 8px rgba(0,0,0,.08);
+  }
+  header{
+    background:linear-gradient(135deg,#1b3a5c,#2c5580);
+    color:#fff; padding:calc(env(safe-area-inset-top) + 12px) 18px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  body.dark header{
+    background:linear-gradient(135deg,#0d1b33,#1b3158);
+  }
+  header .headText{flex:1; min-width:0;}
+  header h1{margin:0; font-size:19px; font-weight:800; letter-spacing:.02em;}
+  header .sub{margin-top:3px; font-size:12px; opacity:.85;}
+  .themeToggle{
+    flex:0 0 auto; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.14);
+    color:#fff; border-radius:20px; padding:7px 12px; font-size:13px; font-weight:800;
+    cursor:pointer; white-space:nowrap;
+  }
+
+  nav.tabs{
+    display:flex; gap:6px; padding:10px 18px 10px;
+    background:var(--bg);
+  }
+  nav.tabs button{
+    flex:1; border:none; padding:10px 6px; border-radius:10px; font-size:13.5px; font-weight:700;
+    background:var(--tab-bg); color:var(--navy); cursor:pointer;
+  }
+  nav.tabs button.active{background:#1b3a5c; color:#fff;}
+  body.dark nav.tabs button.active{background:#2f6bb8; color:#fff;}
+
+  main{padding:14px 16px 40px;}
+
+  .summary{
+    background:var(--card); border-radius:16px; padding:16px; margin-bottom:16px;
+    box-shadow:0 1px 4px rgba(0,0,0,.06); border:1px solid var(--line);
+  }
+  .summary .row{padding:7px 0;}
+  .summary .row + .row{border-top:1px dashed var(--line);}
+  .summary .label{display:block; font-size:12.5px; color:var(--sub); font-weight:600; margin-bottom:3px;}
+  .summary .valueLine{display:flex; align-items:baseline; flex-wrap:nowrap; white-space:nowrap; overflow-x:auto;}
+  .summary .value{font-size:17px; font-weight:800; color:var(--navy); white-space:nowrap;}
+  .summary .value.big{font-size:24px;}
+  .summary .delta{font-size:12.5px; font-weight:700; margin-left:6px; white-space:nowrap;}
+  .delta.ahead{color:var(--green);}
+  .delta.behind{color:var(--red);}
+  .delta.flat{color:var(--sub);}
+
+  .card{
+    background:var(--card); border-radius:14px; padding:14px 15px; margin-bottom:12px;
+    border:1px solid var(--line); box-shadow:0 1px 3px rgba(0,0,0,.05);
+  }
+  .card.current{border:2px solid var(--navy);}
+  .card .title{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .card .title .name{font-size:15.5px; font-weight:800; color:var(--navy);}
+  .card .title .dist{font-size:11.5px; color:var(--sub); font-weight:600;}
+  .badge{font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:20px; color:#fff; background:var(--sub);}
+  .badge.done{background:var(--green);}
+  .badge.now{background:#1b3a5c;}
+  .badge.next{background:var(--amber);}
+
+  .planInfo{margin:-2px 0 10px;}
+  .planInfoLine{font-size:15px; font-weight:800; color:var(--text); line-height:1.65;}
+
+  .legHead{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+  .legNo{font-size:12px; font-weight:800; color:#fff; background:#1b3a5c;
+    padding:3px 12px; border-radius:20px;}
+  body.dark .legNo{background:#2f6bb8;}
+  .legRoute{font-size:16px; font-weight:800; color:var(--navy); line-height:1.5; margin-bottom:10px;}
+  .legRoute .arrow{color:var(--sub);}
+  .subHead{font-size:12px; font-weight:800; color:var(--sub); margin:12px 0 5px;
+    padding-top:10px; border-top:1px dashed var(--line);}
+
+  #certPreview img{width:100%; border-radius:10px; display:block;
+    box-shadow:0 3px 14px rgba(10,20,42,.25);}
+  #certPreview .waiting{font-size:12.5px; color:var(--sub); line-height:1.8; padding:8px 0;}
+  .certBtns{display:flex; gap:9px; margin-top:12px;}
+  .certBtn{flex:1; padding:12px 6px; border:1px solid var(--navy); background:var(--card);
+    color:var(--navy); border-radius:10px; font-weight:800; font-size:13.5px;}
+  .certBtn.main{background:#1b3a5c; color:#fff; border-color:#1b3a5c;}
+  body.dark .certBtn.main{background:#2f6bb8; border-color:#2f6bb8;}
+  .certNote{font-size:11.5px; color:var(--sub); margin-top:9px; line-height:1.7;}
+
+  .mhItem{display:flex; gap:11px; padding:11px 0; border-bottom:1px solid var(--line);}
+  .mhItem:last-child{border-bottom:none;}
+  .mhIcon{flex:0 0 auto; width:38px; height:38px; border-radius:11px; display:flex;
+    align-items:center; justify-content:center; font-size:20px; color:#fff;}
+  .mhIcon.good{background:linear-gradient(135deg,#1e8e3e,#2fbe61);}
+  .mhIcon.ok{background:linear-gradient(135deg,#1c4a86,#2f6bb8);}
+  .mhIcon.warn{background:linear-gradient(135deg,#b06a00,#d99000);}
+  .mhBody{flex:1; min-width:0;}
+  .mhTop{display:flex; align-items:baseline; gap:8px; margin-bottom:2px;}
+  .mhTime{flex:0 0 auto; font-size:13px; font-weight:800; color:var(--navy);}
+  .mhPlace{flex:1; min-width:0; font-size:11.5px; color:var(--sub); font-weight:700;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .mhHead{font-size:13.5px; font-weight:800; color:var(--text); line-height:1.5;}
+  .mhStats{font-size:11.5px; color:var(--sub); font-weight:600; line-height:1.7; margin-top:3px;}
+  .mhEmpty{font-size:12.5px; color:var(--sub); line-height:1.8; padding:6px 0;}
+  .mhShare{width:100%; margin-top:12px; padding:12px; border:1px solid var(--line);
+    background:var(--surface-alt); color:var(--navy); border-radius:10px; font-weight:800; font-size:13px;}
+
+  .summaryTitle{font-size:14px; font-weight:800; color:var(--navy); margin-bottom:10px;}
+  .chartNote{font-size:11px; color:var(--sub); margin-top:8px; font-weight:600; line-height:1.6;}
+  .tableWrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  .sumTable{border-collapse:collapse; width:100%; font-size:11.5px; white-space:nowrap;}
+  .sumTable th{background:#1b3a5c; color:#fff; font-weight:800; padding:7px 8px; text-align:center;}
+  .sumTable td{border-bottom:1px solid var(--line); padding:7px 8px; text-align:center; color:var(--text); font-weight:600;}
+  .sumTable td.nm{text-align:left; font-weight:800; color:var(--navy);}
+  .sumTable tr:nth-child(even) td{background:var(--surface-alt);}
+  .sumTable td.behind{color:var(--red); font-weight:800;}
+  .sumTable td.ahead{color:var(--green); font-weight:800;}
+  .pdfBtn{width:100%; padding:14px; background:#1b3a5c; color:#fff; border:none;
+    border-radius:12px; font-weight:800; font-size:14px; margin-top:4px;}
+  body.dark .pdfBtn{background:#2f6bb8;}
+
+  .quickRow{display:flex; gap:8px; margin:2px 0 12px;}
+  .quickBtn{
+    flex:1; padding:11px 6px; border:none; border-radius:10px; font-weight:800;
+    font-size:13.5px; color:#fff;
+  }
+  .arriveBtn{background:#1e8e3e;}
+  .departBtn{background:#1b3a5c;}
+  body.dark .departBtn{background:#2f6bb8;}
+
+  .paceCheckRow{margin-top:10px;}
+  .paceCheckBtn{
+    width:100%; padding:10px; border:1.5px solid var(--navy); background:var(--card); color:var(--navy);
+    font-weight:800; border-radius:10px; font-size:13px;
+  }
+  .paceResult{
+    margin-top:8px; padding:9px 11px; border-radius:9px; font-size:13px; font-weight:800;
+    text-align:center; display:none; line-height:1.5;
+  }
+  .paceResult.show{display:block;}
+  .paceResult.flash{animation:paceFlash .5s ease-in-out 4;}
+  @keyframes paceFlash{
+    0%,100%{transform:scale(1); filter:brightness(1);}
+    50%{transform:scale(1.045); filter:brightness(1.35);}
+  }
+  .paceResult.red{background:#fdeaea; color:#c62828; border:1px solid #f3c6c6;}
+  .paceResult.yellow{background:#fff6da; color:#8a6d00; border:1px solid #f0e0a0;}
+  .paceResult.blue{background:#e8f0fb; color:#1b3a5c; border:1px solid #c3d7ef;}
+  .paceResult.neutral{background:var(--surface-alt); color:var(--sub); border:1px solid var(--line);}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .field{display:flex; flex-direction:column; gap:3px;}
+  .field .lab{font-size:11px; color:var(--sub); font-weight:700;}
+  .field .planned{font-size:14px; font-weight:700; color:var(--text);}
+  .inputRow{display:flex; gap:6px; align-items:center;}
+  .inputRow input[type=time]{
+    font-size:16px; padding:8px 6px; border-radius:8px; border:1px solid var(--input-border);
+    background:var(--input-bg); font-weight:700; color:var(--navy); flex:1; min-width:0;
+  }
+  .clearBtn{
+    flex:0 0 auto; width:30px; height:30px; border-radius:50%; border:1px solid var(--input-border);
+    background:var(--tab-bg); color:var(--sub); font-size:15px; font-weight:800; line-height:1;
+  }
+  .hintText{font-size:10.5px; color:var(--sub); margin-top:3px; line-height:1.4;}
+  .stat-line{margin-top:10px; padding-top:10px; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:center; font-size:13px;}
+  .stat-line .k{color:var(--sub); font-weight:600;}
+  .stat-line .v{font-weight:800;}
+  .predict{margin-top:8px; background:var(--surface-soft); border-radius:10px; padding:9px 11px; font-size:12.5px; color:var(--navy); font-weight:700;}
+
+  .switcher{display:flex; overflow-x:auto; gap:8px; padding:2px 2px 10px; -webkit-overflow-scrolling:touch;}
+  .switcher button{
+    flex:0 0 auto; border:none; background:var(--tab-bg); color:var(--navy); font-weight:800;
+    font-size:13px; padding:8px 12px; border-radius:20px;
+  }
+  .switcher button.active{background:#1b3a5c; color:#fff;}
+  body.dark .switcher button.active{background:#2f6bb8; color:#fff;}
+  .navrow{display:flex; justify-content:space-between; gap:10px; margin-bottom:12px;}
+  .navrow button{
+    flex:1; padding:12px; border:none; border-radius:10px; background:#1b3a5c; color:#fff;
+    font-weight:800; font-size:14px;
+  }
+  body.dark .navrow button{background:#2f6bb8;}
+  .navrow button:disabled{background:#c6ccd3; color:#fff;}
+  body.dark .navrow button:disabled{background:#2c3a52; color:#7f8ea8;}
+
+  .bigcard{padding:20px 18px;}
+  .bigcard .name{font-size:19px;}
+  .bigcard .field .planned{font-size:16px;}
+  .bigcard input[type=time]{font-size:19px; padding:11px 8px;}
+
+  .hint{font-size:11px; color:var(--sub); margin-top:14px; line-height:1.6; padding:0 4px;}
+
+  .lineManual{margin:16px 4px 0; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:14px;}
+  .lineManualTitle{font-size:12.5px; font-weight:800; color:var(--sub); margin-bottom:8px;}
+  .lineManualRow{display:flex; gap:8px;}
+  /* iOS Safari 自動ズーム防止のため font-size: 16px に統一 */
+  .lineManualRow input{
+    flex:1; min-width:0; padding:10px 12px; border:1px solid var(--input-border);
+    background:var(--input-bg); color:var(--text); border-radius:9px; font-size:16px;
+  }
+  .lineManualRow button{
+    flex:0 0 auto; padding:10px 18px; background:#06C755; color:#fff; border:none;
+    border-radius:9px; font-weight:800; font-size:13.5px;
+  }
+  .userNameNote{font-size:11px; color:var(--sub); margin-top:6px; font-weight:600;}
+  .sendModeButtons{display:flex; gap:6px; background:var(--tab-bg); border-radius:10px; padding:4px;}
+  .sendModeButtons button{
+    flex:1; border:none; background:transparent; color:var(--navy); font-weight:800;
+    font-size:12.5px; padding:9px 4px; border-radius:8px;
+  }
+  .sendModeButtons button.active{background:#06C755; color:#fff;}
+
+  .planSwitcher{margin:10px 18px 4px;}
+  .planButtons{display:flex; gap:6px; background:var(--tab-bg); border-radius:12px; padding:4px;}
+  .planButtons button{
+    flex:1; border:none; background:transparent; color:var(--navy); font-weight:800;
+    font-size:13.5px; padding:9px 6px; border-radius:9px;
+  }
+  .planButtons button.active{background:#1b3a5c; color:#fff;}
+  body.dark .planButtons button.active{background:#2f6bb8; color:#fff;}
+  .planNote{font-size:11.5px; color:var(--sub); font-weight:600; margin-top:6px; padding:0 4px; text-align:center;}
+
+  .weatherBar{
+    margin:10px 18px 0; padding:14px 14px; background:var(--surface-soft); border:1.5px solid var(--line);
+    border-radius:14px; font-size:19px; font-weight:800; color:var(--navy); text-align:center;
+    cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.06);
+  }
+  .weatherBar.err{background:var(--card); border-color:var(--line); color:var(--sub); font-weight:600; font-size:13px;}
+
+  .fullRouteBtn{
+    display:block; width:calc(100% - 36px); margin:10px 18px 0; padding:12px; text-align:center;
+    background:#1b3a5c; color:#fff; font-weight:800; font-size:14px; border-radius:12px;
+    border:none;
+  }
+  body.dark .fullRouteBtn{background:#2f6bb8;}
+  .quickActionRow{display:flex; gap:10px; margin:10px 18px 0;}
+  .quickActionBtn{
+    flex:1; padding:14px 6px; border:none; border-radius:12px; color:#fff;
+    font-weight:800; font-size:13.5px; line-height:1.3;
+  }
+  .quickActionBtn.callParent{background:#1e8e3e;}
+  .photoStatus{margin:8px 18px 0; padding:10px 13px; border-radius:10px; font-size:13px;
+    font-weight:700; background:var(--surface-soft); color:var(--navy); border:1px solid var(--line);}
+  .photoStatus.err{background:#fdeaea; color:#c62828; border-color:#f3c6c6;}
+  .photoFallback{margin:8px 18px 0; padding:12px; background:var(--card); border:1px solid var(--line);
+    border-radius:12px;}
+  .photoFallback img{width:100%; border-radius:10px; display:block; margin-bottom:10px;}
+  .photoFallback .cap{font-size:13px; font-weight:700; color:var(--navy); margin-bottom:10px;
+    background:var(--surface-alt); border-radius:8px; padding:9px 11px; -webkit-user-select:all; user-select:all;}
+  .photoFallback .fbMain{display:block; width:100%; background:#06C755; margin-bottom:9px;
+    padding:14px 6px; font-size:14.5px;}
+  .photoFallback .fbRow{display:flex; gap:8px;}
+  .photoFallback .fbBtn{flex:1; text-align:center; text-decoration:none; padding:11px 6px;
+    background:#1b3a5c; color:#fff; border:none; border-radius:9px;
+    font-weight:800; font-size:13px;}
+  .photoFallback .fbNote{font-size:11px; color:var(--sub); margin-top:9px; line-height:1.6;}
+  .quickActionBtn.photoSend{background:#06C755;}
+  .quickActionBtn:disabled{background:#c6ccd3;}
+
+  .msgToast{
+    position:fixed; inset:0; z-index:300; display:none;
+    align-items:center; justify-content:center; padding:22px;
+    background:rgba(6,12,26,.62); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+  }
+  .msgToast.show{display:flex; animation:msgFade .3s ease;}
+  @keyframes msgFade{from{opacity:0}to{opacity:1}}
+
+  .msgCard{
+    position:relative; width:100%; max-width:400px; border-radius:26px;
+    padding:26px 22px 22px; color:#fff; text-align:center; overflow:hidden;
+    box-shadow:0 18px 50px rgba(0,0,0,.5);
+    animation:msgPop .6s cubic-bezier(.2,1.35,.4,1) both;
+  }
+  @keyframes msgPop{
+    0%{transform:scale(.62) translateY(40px) rotate(-4deg); opacity:0;}
+    60%{transform:scale(1.06) translateY(0) rotate(1.5deg); opacity:1;}
+    100%{transform:scale(1) rotate(0);}
+  }
+  .msgCard.good{background:linear-gradient(150deg,#0f7a35,#2fbe61 55%,#7de3a0);}
+  .msgCard.ok  {background:linear-gradient(150deg,#123a70,#2f6bb8 55%,#6aa9e8);}
+  .msgCard.warn{background:linear-gradient(150deg,#8a5200,#d99000 55%,#f5c452);}
+  .msgCard::before{
+    content:""; position:absolute; top:-60%; left:-60%; width:220%; height:220%;
+    background:conic-gradient(from 0deg, rgba(255,255,255,.22), rgba(255,255,255,0) 28%,
+      rgba(255,255,255,.22) 52%, rgba(255,255,255,0) 78%, rgba(255,255,255,.22));
+    animation:msgSpin 7s linear infinite; pointer-events:none;
+  }
+  @keyframes msgSpin{to{transform:rotate(360deg)}}
+  .msgInner{position:relative; z-index:2;}
+  .msgIcon{
+    font-size:64px; line-height:1; margin-bottom:10px;
+    filter:drop-shadow(0 5px 14px rgba(0,0,0,.35));
+    animation:msgBounce 1.1s ease-in-out infinite;
+  }
+  @keyframes msgBounce{
+    0%,100%{transform:translateY(0) scale(1)}
+    45%{transform:translateY(-13px) scale(1.09)}
+  }
+  .msgHead{
+    font-size:25px; font-weight:800; line-height:1.35; margin-bottom:10px;
+    text-shadow:0 3px 16px rgba(0,0,0,.35); letter-spacing:.02em;
+    animation:msgSlide .55s .12s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  @keyframes msgSlide{from{transform:translateY(16px); opacity:0}to{transform:translateY(0); opacity:1}}
+  .msgSub{
+    font-size:13.5px; line-height:1.8; font-weight:700;
+    animation:msgSlide .55s .24s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  .msgStats{
+    margin-top:15px; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.32);
+    border-radius:15px; padding:12px 14px; font-size:13px; line-height:1.95; font-weight:800;
+    animation:msgSlide .55s .36s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  .msgClose{
+    margin-top:18px; background:rgba(255,255,255,.94); border:none; color:#12314f;
+    border-radius:24px; padding:13px 38px; font-weight:800; font-size:15px;
+    animation:msgSlide .55s .48s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  .msgImg{
+    display:block; margin:10px auto 0; background:rgba(255,255,255,.22); border:1px solid rgba(255,255,255,.4);
+    color:#fff; border-radius:22px; padding:10px 22px; font-weight:800; font-size:12.5px;
+    animation:msgSlide .55s .58s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  .msgSpark{position:absolute; z-index:1; pointer-events:none;
+    animation:sparkFly linear forwards;}
+  @keyframes sparkFly{
+    0%{transform:translateY(0) scale(.4) rotate(0deg); opacity:0;}
+    18%{opacity:1;}
+    100%{transform:translateY(-190px) scale(1.15) rotate(320deg); opacity:0;}
+  }
+
+  .celebrate{
+    position:fixed; inset:0; z-index:400; display:none;
+    background:radial-gradient(circle at 50% 32%, #1b3566 0%, #0a142a 62%, #050a18 100%);
+    overflow:hidden;
+  }
+  .celebrate.show{display:block; animation:celFade .4s ease;}
+  @keyframes celFade{from{opacity:0}to{opacity:1}}
+  .celInner{
+    position:relative; z-index:3; height:100%; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:30px 24px;
+  }
+  .celArt{width:190px; height:190px; margin-bottom:6px;}
+  .celTitle{
+    font-size:31px; font-weight:800; color:#fff; letter-spacing:.03em; line-height:1.3;
+    text-shadow:0 3px 22px rgba(120,180,255,.75);
+    animation:celPop .75s cubic-bezier(.2,1.3,.4,1) both;
+  }
+  @keyframes celPop{0%{transform:scale(.5) rotate(-6deg); opacity:0}
+    60%{transform:scale(1.12) rotate(2deg); opacity:1} 100%{transform:scale(1) rotate(0)}}
+  .celSub{font-size:15px; color:#cfe0ff; margin-top:12px; line-height:1.8; font-weight:700;
+    animation:celPop .75s .2s cubic-bezier(.2,1.3,.4,1) both;}
+  .celStat{margin-top:18px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2);
+    border-radius:14px; padding:13px 18px; color:#fff; font-size:13.5px; line-height:1.9;
+    font-weight:700; animation:celPop .75s .4s cubic-bezier(.2,1.3,.4,1) both;}
+  .celBtn{margin-top:26px; background:#fff; color:#12314f; border:none; border-radius:26px;
+    padding:14px 40px; font-weight:800; font-size:15.5px;
+    animation:celPop .75s .6s cubic-bezier(.2,1.3,.4,1) both;}
+  .confetti{position:absolute; top:-14px; width:9px; height:15px; opacity:.95;
+    animation:confFall linear forwards;}
+  @keyframes confFall{
+    0%{transform:translateY(-30px) rotate(0deg); opacity:1;}
+    100%{transform:translateY(108vh) rotate(760deg); opacity:.25;}
+  }
+  .celStarBg{position:absolute; inset:0; z-index:1;}
+  .celStarBg i{position:absolute; background:#fff; border-radius:50%;
+    animation:twinkle 2.4s ease-in-out infinite;}
+  @keyframes twinkle{0%,100%{opacity:.25; transform:scale(.8)} 50%{opacity:1; transform:scale(1.3)}}
+  .walkAnim{animation:walkBob 1s ease-in-out infinite;}
+  @keyframes walkBob{0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)}}
+  .glowRing{animation:ringPulse 2s ease-out infinite;}
+  @keyframes ringPulse{0%{r:18; opacity:.85} 100%{r:58; opacity:0}}
+
+  .updBar{
+    position:fixed; left:12px; right:12px; top:calc(env(safe-area-inset-top) + 10px);
+    z-index:500; display:none;
+    background:linear-gradient(135deg,#1c4a86,#2f6bb8); color:#fff;
+    border-radius:14px; padding:13px 15px; box-shadow:0 8px 26px rgba(10,20,42,.4);
+    animation:updIn .4s cubic-bezier(.2,.9,.3,1.25);
+  }
+  .updBar.show{display:flex; align-items:center; gap:11px;}
+  @keyframes updIn{from{transform:translateY(-130%); opacity:0}to{transform:translateY(0); opacity:1}}
+  .updBar .ic{flex:0 0 auto; font-size:22px;}
+  .updBar .tx{flex:1; min-width:0; font-size:12.5px; line-height:1.6; font-weight:700;}
+  .updBar .tx b{display:block; font-size:14px; margin-bottom:2px; color:#fff;}
+  .updBar button{flex:0 0 auto; border:none; border-radius:20px; font-weight:800;
+    font-size:12.5px; padding:9px 15px;}
+  .updBar .go{background:#fff; color:#12314f;}
+  .updBar .later{background:rgba(255,255,255,.2); color:#fff; padding:9px 11px;}
+  .verNote{font-size:10.5px; color:var(--sub); text-align:center; padding:6px 0 0; font-weight:600;}
+  .routeEditBtn{
+    display:block; width:100%; padding:11px; background:var(--tab-bg);
+    color:var(--navy); border:none; border-radius:9px; font-weight:800; font-size:13.5px;
+  }
+
+  .routeEditor{position:fixed; inset:0; z-index:250; background:var(--bg);
+    display:flex; flex-direction:column; overflow:hidden;}
+  .routeEditor *{ box-sizing:border-box; }
+  .reHeader{flex:0 0 auto; display:flex; align-items:center; gap:8px;
+    padding:calc(env(safe-area-inset-top) + 9px) 12px 9px; background:#1b3a5c; color:#fff;}
+  .reHeader .title{flex:1; min-width:0; font-weight:800; font-size:14.5px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .reHeadBtn{flex:0 0 auto; background:rgba(255,255,255,.18); color:#fff; border:none;
+    border-radius:20px; padding:8px 13px; font-weight:800; font-size:12.5px;}
+  .reHeadBtn.save{background:#1e8e3e;}
+  .reBody{flex:1 1 auto; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
+    padding:14px 12px 70px; width:100%;}
+  .reCard{background:var(--card); border:1px solid var(--line); border-radius:13px;
+    padding:13px; margin-bottom:13px; width:100%;}
+  .reCard h3{margin:0 0 10px; font-size:13.5px; font-weight:800; color:var(--navy);}
+  .reInput{
+    width:100%; min-width:0; padding:9px 10px; border:1px solid var(--input-border);
+    border-radius:8px; font-size:16px; font-weight:700; color:var(--navy);
+    background:var(--input-bg); -webkit-appearance:none; appearance:none;
+  }
+  .reInput[type=time], .reInput[type=date]{ -webkit-appearance:none; min-height:38px; }
+  .reFld{display:flex; flex-direction:column; gap:4px; min-width:0;}
+  .reFld > span{font-size:10.5px; color:var(--sub); font-weight:700;}
+  .reGrid{display:grid; grid-template-columns:repeat(auto-fit, minmax(132px, 1fr)); gap:9px;}
+  .reDel{flex:0 0 auto; width:34px; height:34px; border-radius:8px; border:1px solid #f0c4c4;
+    background:#fdeaea; color:#c62828; font-weight:800; font-size:16px; line-height:1;}
+  .reAdd{width:100%; padding:11px; border:1px dashed var(--input-border); background:var(--surface-alt);
+    color:var(--navy); border-radius:9px; font-weight:800; font-size:12.5px; margin-top:6px;}
+  .rePt{border-bottom:1px dashed var(--line); padding-bottom:11px; margin-bottom:11px;}
+  .rePt:last-of-type{border-bottom:none;}
+  .rePtTop{display:flex; align-items:center; gap:8px; margin-bottom:8px;}
+  .rePtNo{flex:0 0 auto; min-width:30px; text-align:center; font-size:11px; font-weight:800;
+    color:#fff; background:#1b3a5c; padding:5px 8px; border-radius:20px;}
+  .reLeg{border:1px solid var(--line); border-radius:10px; padding:11px; margin-bottom:11px;}
+  .reLegHead{margin-bottom:9px;}
+  .reLegHead .no{display:inline-block; font-size:11px; font-weight:800; color:#fff;
+    background:#2c5580; padding:3px 10px; border-radius:20px; margin-bottom:5px;}
+  .reLegHead .t{display:block; font-size:11.5px; color:var(--sub); font-weight:700;
+    line-height:1.55; word-break:break-word;}
+  .reDistRow{display:flex; gap:8px; align-items:flex-end; margin-bottom:9px;}
+  .reDistRow .reFld{flex:1 1 auto;}
+  .reAutoBtn{flex:0 0 auto; padding:9px 11px; border:1px solid var(--navy); background:var(--card);
+    color:var(--navy); border-radius:8px; font-weight:800; font-size:11.5px; white-space:nowrap;
+    min-height:38px;}
+  .reNote{font-size:11px; color:var(--sub); line-height:1.65; margin-top:9px; word-break:break-word;}
+  .reWarn{background:#fff7e2; border:1px solid #f0e0a8; border-radius:9px;
+    padding:10px 12px; font-size:11.5px; color:#7a5c00; line-height:1.65; margin-bottom:12px;}
+  .reTabs{display:flex; gap:6px; background:var(--tab-bg); border-radius:10px; padding:4px; margin-bottom:11px;}
+  .reTabs button{flex:1 1 0; min-width:0; border:none; background:transparent; color:var(--navy);
+    font-weight:800; font-size:12px; padding:9px 4px; border-radius:8px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .reTabs button.active{background:#1b3a5c; color:#fff;}
+
+  .fullRouteOverlay{
+    position:fixed; inset:0; z-index:200; background:var(--card);
+    display:flex; flex-direction:column;
+  }
+  .fullRouteHeader{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 8px) 14px 8px; background:#1b3a5c; color:#fff;
+  }
+  .fullRouteHeader .title{font-weight:800; font-size:14.5px;}
+  .closeMapBtn{
+    background:rgba(255,255,255,.18); color:#fff; border:none; border-radius:20px;
+    padding:6px 14px; font-weight:800; font-size:12.5px;
+  }
+  #fullRouteMap{
+    flex:1 1 auto; width:100%; height:auto; background:#e6e9ed;
+  }
+  .routePin{
+    width:24px; height:24px; border-radius:50% 50% 50% 0; background:#1b3a5c;
+    transform:rotate(-45deg); display:flex; align-items:center; justify-content:center;
+    box-shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+  .routePin.start{background:#1e8e3e;}
+  .routePin.goal{background:#c62828;}
+  .routePin span{transform:rotate(45deg); color:#fff; font-weight:800; font-size:10.5px; white-space:nowrap;}
+
+  .mapLink{
+    display:inline-block; margin-top:8px; font-size:12px; font-weight:800; color:var(--navy);
+    text-decoration:none; border:1px solid var(--navy); border-radius:20px; padding:6px 12px;
+  }
+
+  footer.actions{padding:6px 16px 24px; text-align:center;}
+  footer.actions button{
+    background:none; border:1px solid var(--input-border); color:var(--sub); font-size:12.5px;
+    padding:8px 16px; border-radius:20px; font-weight:700;
+  }
+
+  .modalOverlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.45); display:none;
+    align-items:center; justify-content:center; z-index:100; padding:24px;
+  }
+  .modalOverlay.show{display:flex;}
+  .modalBox{background:var(--card); border-radius:16px; padding:20px; max-width:340px; width:100%;
+    box-shadow:0 8px 30px rgba(0,0,0,.25); border:1px solid var(--line);}
+  .modalTitle{font-size:16px; font-weight:800; color:var(--text); margin-bottom:8px;}
+  .modalBody{font-size:13px; color:var(--sub); line-height:1.6; margin-bottom:18px;}
+  .modalButtons{display:flex; gap:10px;}
+  .modalButtons button{flex:1; padding:11px; border:none; border-radius:10px; font-weight:800; font-size:14px;}
+  .modalBtnSecondary{background:var(--tab-bg); color:var(--navy);}
+  .modalBtnDanger{background:#c62828; color:#fff;}
+  /* 上に戻るボタン */
+  .scrollTopBtn{
+    position:fixed;
+    right:16px;
+    bottom:calc(env(safe-area-inset-bottom) + 18px);
+    z-index:90;
+    width:46px;
+    height:46px;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,.25);
+    background:#1b3a5c;
+    color:#fff;
+    font-size:18px;
+    font-weight:800;
+    line-height:1;
+    box-shadow:0 4px 12px rgba(0,0,0,.28);
+    cursor:pointer;
+    opacity:0;
+    pointer-events:none;
+    transform:translateY(10px);
+    transition:opacity .2s ease, transform .2s ease;
+  }
+  body.dark .scrollTopBtn{
+    background:#2f6bb8;
+  }
+  .scrollTopBtn.show{
+    opacity:1;
+    pointer-events:auto;
+    transform:translateY(0);
+  }
+  .scrollTopBtn:active{
+    transform:scale(.94);
+  }
+</style>
+<script src="../shared-config.js"></script>
+</head>
+<body>
+<div class="updBar" id="updBar"></div>
+
+<div class="topSticky">
+  <header>
+    <div class="headText">
+      <h1 id="appTitle">Night Walker</h1>
+      <div class="sub" id="appSub">名阪国道関ドライブイン → 猿田彦神社</div>
+    </div>
+    <button type="button" class="themeToggle" id="themeToggleBtn" aria-label="夜間モード切替">🌙 夜間</button>
+  </header>
+
+  <nav class="tabs">
+    <button id="tabOverviewBtn" class="active">全体（全行程）</button>
+    <button id="tabLegBtn">区間別</button>
+    <button id="tabSummaryBtn">サマリー</button>
+  </nav>
+</div>
+
+<div class="planSwitcher">
+  <div class="planButtons">
+    <button id="planNormalBtn" class="active">通常ペース</button>
+    <button id="planFastBtn">1割速めペース</button>
+  </div>
+  <div class="planNote" id="planNote"></div>
+</div>
+
+<div class="weatherBar" id="weatherBar">現在地の気温・湿度を取得中…</div>
+
+<div class="quickActionRow">
+  <button type="button" class="quickActionBtn callParent" id="callParentBtn">📞 親に電話</button>
+  <button type="button" class="quickActionBtn photoSend" id="photoSendBtn">📷 写真をLINEで送る</button>
+</div>
+<input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none;">
+<div class="photoStatus" id="photoStatus" style="display:none;"></div>
+<div class="photoFallback" id="photoFallback" style="display:none;"></div>
+
+<button class="fullRouteBtn" id="fullRouteBtn" type="button">🗺️ 全行程のルートを見る</button>
+<div class="msgToast" id="msgToast"></div>
+<div class="celebrate" id="celebrate"></div>
+
+<div class="fullRouteOverlay" id="fullRouteMapWrap" style="display:none;">
+  <div class="fullRouteHeader">
+    <span class="title">全行程のルート（S〜①〜⑧〜G）</span>
+    <button type="button" id="closeMapBtn" class="closeMapBtn">✕ 閉じる</button>
+  </div>
+  <div id="fullRouteMap"></div>
+</div>
+
+<main>
+  <div class="summary" id="summaryPanel"></div>
+
+  <section id="viewOverview"></section>
+
+  <section id="viewLeg" style="display:none;">
+    <div class="switcher" id="legSwitcher"></div>
+    <div class="navrow">
+      <button id="prevLegBtn">＜ 前の区間</button>
+      <button id="nextLegBtn">次の区間 ＞</button>
+    </div>
+    <div id="legDetail"></div>
+  </section>
+
+  <section id="viewSummary" style="display:none;">
+    <div class="card" id="certCard">
+      <div class="summaryTitle">完歩証</div>
+      <div id="certPreview"></div>
+      <div class="certBtns">
+        <button type="button" class="certBtn main" id="certSaveBtn">📥 保存する</button>
+        <button type="button" class="certBtn" id="certShareBtn">📤 送る</button>
+      </div>
+      <div class="certNote" id="certNote"></div>
+    </div>
+    <div class="card">
+      <div class="summaryTitle">メッセージの記録</div>
+      <div id="msgHistory"></div>
+    </div>
+    <div class="card">
+      <div class="summaryTitle">区間ごとの平均ペース</div>
+      <div id="paceChart"></div>
+      <div class="chartNote" id="chartNote"></div>
+    </div>
+    <div class="card">
+      <div class="summaryTitle">記録一覧</div>
+      <div class="tableWrap"><table class="sumTable" id="sumTable"></table></div>
+    </div>
+    <button type="button" class="pdfBtn" id="pdfBtn">💾 記録を保存する</button>
+    <div class="userNameNote" id="pdfNote"></div>
+  </section>
+
+  <div class="lineManual">
+    <div class="lineManualTitle">お名前（LINE通知に表示されます）</div>
+    <div class="lineManualRow">
+      <input type="text" id="userNameInput" placeholder="例：吉田 茂">
+      <button type="button" id="userNameSaveBtn">保存</button>
+    </div>
+    <div class="userNameNote" id="userNameNote"></div>
+  </div>
+
+  
+
+  <div class="lineManual">
+    <div class="lineManualTitle">画面スリープ防止</div>
+    <div class="sendModeButtons">
+      <button type="button" id="wakeOffBtn">通常（自動で消える）</button>
+      <button type="button" id="wakeOnBtn">画面を消さない</button>
+    </div>
+    <div class="userNameNote" id="wakeNote"></div>
+  </div>
+
+  <div class="lineManual">
+    <div class="lineManualTitle">LINEへ手動でメッセージを送る</div>
+    <div class="lineManualRow">
+      <input type="text" id="lineManualInput" placeholder="送信するメッセージを入力">
+      <button type="button" id="lineManualSendBtn">送信</button>
+    </div>
+  </div>
+
+  <div class="lineManual">
+    <div class="lineManualTitle">見守り共有（NW watcher へ進捗を送る）</div>
+    <div class="userNameNote" style="margin:0 0 10px;">保護者と繋ぐには、下のペアコードを作って伝えてください。</div>
+    <div class="lineManualRow">
+      <input type="text" id="pairCodeInput" placeholder="ペアコード（例：NW-8F3K2Q）">
+      <button type="button" id="watchSaveBtn">保存</button>
+    </div>
+    <div class="lineManualRow" style="margin-top:8px; gap:8px;">
+      <button type="button" id="pairGenBtn" style="flex:1;background:var(--amber);">ペアコードを作る</button>
+      <button type="button" id="pairShareBtn" style="flex:1;background:#06C755;">コードを送る</button>
+    </div>
+    <div class="lineManualRow" style="margin-top:8px;">
+      <button type="button" id="watchTestBtn" style="flex:1;background:#1b3a5c;">今すぐ送信してテスト</button>
+    </div>
+    <div class="userNameNote" id="watchStatus"></div>
+  </div>
+
+  <div class="lineManual">
+    <div class="lineManualTitle">親の電話番号（緊急連絡用）</div>
+    <div class="lineManualRow">
+      <input type="tel" id="parentTelInput" placeholder="例：09012345678">
+      <button type="button" id="parentTelSaveBtn">保存</button>
+    </div>
+    <div class="userNameNote" id="parentTelNote"></div>
+  </div>
+
+  <div class="hint">
+    ・上部の「🌙 夜間／☀️ 通常」で画面の明るさを切り替えられます。<br>
+    ・上部の「通常ペース／1割速めペース」で、計画のバージョンを切り替えられます。切替後は、その計画に対する到着予想・ゴール予想が再計算されます。<br>
+    ・各区間の「🚶 出発」「🏁 到着」ボタンを押すと、現在時刻がその場で記録され、LINEの送信画面が開きます。時刻を修正したい場合は、下の時刻欄をタップして直接編集してください（修正・削除も自動で見守り側へ送信されます）。<br>
+    ・実際出発時刻は未入力の場合「実際到着＋予定休憩時間」で自動計算されます。<br>
+    ・「📊 ペースチェック」を押すと計測が始まります。<b>1分ほど歩き続けると音が鳴り</b>、結果が表示されます。予定ペースより1分/km以上遅いと赤、1分/km以上速いと黄、それ以外は青です。判定によって鳴る音が変わるので、画面を見なくても分かります。<br>
+    ・実際の時刻の入力内容は、通常ペース版・1割速めペース版で共通です。<br>
+    ・各区間の「ルート」から、その地点までの徒歩ルートを地図で表示できます。<br>
+    ・「全行程のルートを見る」から、関ドライブイン〜猿田彦神社までの全区間を地図で見られます。<br>
+    ・上部の気温・湿度をタップすると、天気アプリが開きます。<br>
+    ・<b>画面を消すと、GPSの記録と保護者への自動送信は止まります。</b>ペースを測るときは「画面を消さない」をオンにするか、アプリを開いたままにしてください。到着・出発ボタンを押したときは、その場で確実に送信されます。<br>
+    ・「📞 親に電話」で、登録した親の番号にすぐ発信できます。<br>
+    ・「📷 写真をLINEで送る」でカメラが開き、撮影後に共有先としてLINEを選べます。時刻と現在地点が説明文として自動で付きます。<br>
+    ・サマリータブの「💾 記録を保存する」で、グラフと記録一覧をまとめたファイルを端末に保存できます。<br>
+    ・見守り共有は「ペアコード」で親子を結びつけます。「ペアコードを作る」で作り、「コードを送る」でLINEから保護者に伝えてください。
+  </div>
+
+  <div class="verNote" id="verNote"></div>
+
+  <footer class="actions">
+    <button id="resetBtn">入力した実際の時刻をすべてリセット</button>
+  </footer>
+</main>
+
+<div class="modalOverlay" id="confirmOverlay">
+  <div class="modalBox">
+    <div class="modalTitle">入力内容を削除しますか？</div>
+    <div class="modalBody">入力したすべての実際の時刻を削除します。この操作は取り消せません。</div>
+    <div class="modalButtons">
+      <button id="modalCancelBtn" class="modalBtnSecondary">キャンセル</button>
+      <button id="modalConfirmBtn" class="modalBtnDanger">削除する</button>
+    </div>
+  </div>
+</div>
+<button type="button" class="scrollTopBtn" id="scrollTopBtn" aria-label="一番上へ戻る">▲</button>
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 夜間モード（ダークモード） ----------
+  var THEME_KEY = "nightwalk2026_theme";
+  function loadTheme(){
+    try{
+      var saved = localStorage.getItem(THEME_KEY);
+      if(saved === "dark" || saved === "light") return saved;
+    }catch(e){}
+    if(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches){
+      return "dark";
+    }
+    return "light";
+  }
+  function applyTheme(mode){
+    var isDark = (mode === "dark");
+    document.body.classList.toggle("dark", isDark);
+    var btn = document.getElementById("themeToggleBtn");
+    if(btn) btn.textContent = isDark ? "☀️ 通常" : "🌙 夜間";
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute("content", isDark ? "#0b1220" : "#0a142a");
+  }
+  applyTheme(loadTheme());
+  document.getElementById("themeToggleBtn").addEventListener("click", function(){
+    var next = document.body.classList.contains("dark") ? "light" : "dark";
+    try{ localStorage.setItem(THEME_KEY, next); }catch(e){}
+    applyTheme(next);
+  });
+
+  // ==========================================================
+  //  行程データ（「行程設定」から変更できる）
+  // ==========================================================
+  var DEFAULT_ROUTE = {
+    title: "2026 Night Walk in 伊勢",
+    date: "2026-08-01",
+    points: [
+      {name:"S:関ドライブイン",              lat:34.840872,  lng:136.403097},
+      {name:"①ファミマ大里睦合町",            lat:34.7781029, lng:136.4775564},
+      {name:"②偕楽公園",                     lat:34.7328178, lng:136.5071246},
+      {name:"③ファミマ高茶屋小森店",          lat:34.670612,  lng:136.5164222},
+      {name:"④ファミマみくも中道店",          lat:34.621893,  lng:136.515962},
+      {name:"⑤ローソン松阪鎌田町店",          lat:34.5824774, lng:136.5350306},
+      {name:"⑥JAみえなか本店",               lat:34.5475938, lng:136.580018},
+      {name:"⑦しまむら玉城店",               lat:34.5164187, lng:136.6341734},
+      {name:"⑧セカンドストリート伊勢小俣店",   lat:34.4933832, lng:136.6728243},
+      {name:"G:猿田彦神社",                  lat:34.467004,  lng:136.720526}
+    ],
+    dist: [11.0, 6.2, 7.5, 5.3, 5.0, 5.7, 6.1, 5.3, 6.3],
+    plans: [
+      { name:"9時着ペース",  start:"18:00",
+        legs:[ {arrive:"20:10",rest:20},{arrive:"21:50",rest:20},{arrive:"23:40",rest:20},
+               {arrive:"01:00",rest:20},{arrive:"02:20",rest:20},{arrive:"04:00",rest:20},
+               {arrive:"05:40",rest:20},{arrive:"07:10",rest:20},{arrive:"09:00",rest:0} ] },
+      { name:"8時半着ペース", start:"18:00",
+        legs:[ {arrive:"20:10",rest:20},{arrive:"21:50",rest:20},{arrive:"23:40",rest:20},
+               {arrive:"01:00",rest:20},{arrive:"02:20",rest:20},{arrive:"04:00",rest:20},
+               {arrive:"05:40",rest:20},{arrive:"07:10",rest:20},{arrive:"08:30",rest:0} ] }
+    ]
+  };
+
+  var ROUTE_KEY = "nightwalk2026_route";
+  function loadRoute(){
+    // 端末に残った古い設定を使わず、初期値で起動してから config.json で上書きする
+    return JSON.parse(JSON.stringify(DEFAULT_ROUTE));
+  }
+  function saveRoute(r){
+    // 行程設定を消したため端末への個別保存は行わない
+  }
+  var route = loadRoute();
+
+  function timeAfter(baseDate, hhmm){
+    var pp = String(hhmm||"").split(":");
+    var hh = parseInt(pp[0],10), mm = parseInt(pp[1],10);
+    if(isNaN(hh)||isNaN(mm)) return null;
+    var d = new Date(baseDate.getTime());
+    d.setHours(hh, mm, 0, 0);
+    if(d.getTime() <= baseDate.getTime()) d.setDate(d.getDate()+1);
+    return d;
+  }
+
+  function buildPlan(cfg, planIdx){
+    var plan = cfg.plans[planIdx];
+    var out = [];
+    var base = new Date(cfg.date + "T00:00:00");
+    var sp = String(plan.start||"18:00").split(":");
+    var startD = new Date(base.getTime());
+    startD.setHours(parseInt(sp[0],10)||0, parseInt(sp[1],10)||0, 0, 0);
+
+    out.push({ id:0, name:cfg.points[0] ? cfg.points[0].name : "出発",
+               dist:null, speed:null, walkMin:0, restMin:0,
+               arriveDate:null, departDate:startD, type:"start" });
+
+    var prevDepart = startD;
+    var n = plan.legs.length;
+    for(var i=0;i<n;i++){
+      var leg = plan.legs[i];
+      var arriveD = timeAfter(prevDepart, leg.arrive);
+      if(!arriveD) arriveD = new Date(prevDepart.getTime()+60*60000);
+      var walkMin = (arriveD - prevDepart)/60000;
+      var dist = Number(cfg.dist[i]) || 0;
+      var isGoal = (i === n-1);
+      var rest = isGoal ? 0 : (Number(leg.rest)||0);
+      var departD = isGoal ? null : new Date(arriveD.getTime()+rest*60000);
+      out.push({
+        id: i+1,
+        name: cfg.points[i+1] ? cfg.points[i+1].name : ("地点"+(i+1)),
+        dist: dist,
+        speed: (walkMin>0 && dist>0) ? dist/(walkMin/60) : null,
+        walkMin: walkMin,
+        restMin: rest,
+        arriveDate: arriveD,
+        departDate: departD,
+        type: isGoal ? "goal" : "stop"
+      });
+      prevDepart = departD;
+    }
+    return out;
+  }
+
+  var PLAN_NORMAL = buildPlan(route, 0);
+  var PLAN_FAST   = buildPlan(route, 1);
+
+  var PLAN_KEY_STORAGE = "nightwalk2026_planKey";
+  var currentPlanKey = "normal";
+  try{
+    var savedKey = localStorage.getItem(PLAN_KEY_STORAGE);
+    if(savedKey === "fast" || savedKey === "normal") currentPlanKey = savedKey;
+  }catch(e){}
+
+  var PLAN = (currentPlanKey === "fast") ? PLAN_FAST : PLAN_NORMAL;
+
+  function isIOS(){
+    var ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/.test(ua)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  var COORDS = {};
+  function rebuildCoords(){
+    COORDS = {};
+    for(var i=0;i<route.points.length;i++){
+      var pt = route.points[i];
+      COORDS[i] = { lat:Number(pt.lat), lng:Number(pt.lng),
+                    label: pt.name.replace(/^[SG]:/,"").replace(/^[①②③④⑤⑥⑦⑧⑨⑩]/,"") };
+    }
+  }
+  rebuildCoords();
+
+  function coordDistKm(a, b){
+    if(!a || !b) return 0;
+    var R = 6371;
+    var dLat = (b.lat-a.lat)*Math.PI/180;
+    var dLng = (b.lng-a.lng)*Math.PI/180;
+    var x = Math.sin(dLat/2)*Math.sin(dLat/2)
+      + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+  }
+  var ROAD_FACTOR = 1.15;
+
+  function mapUrlFor(id){
+    var c = COORDS[id];
+    if(!c) return null;
+    return isIOS()
+      ? "https://maps.apple.com/?daddr=" + c.lat + "," + c.lng + "&dirflg=w&q=" + encodeURIComponent(c.label)
+      : "https://www.google.com/maps/dir/?api=1&destination=" + c.lat + "," + c.lng + "&travelmode=walking";
+  }
+
+  function fullRouteUrl(){
+    var ids = Object.keys(COORDS).map(Number).sort(function(a,b){return a-b;});
+    var coordsList = ids.map(function(id){
+      var c = COORDS[id];
+      return c.lat + "," + c.lng;
+    });
+    var saddr = coordsList[0];
+    var daddr = coordsList.slice(1).join("+to:");
+    if(isIOS()){
+      return "https://maps.apple.com/?saddr=" + saddr + "&daddr=" + daddr + "&dirflg=w";
+    }
+    var wp = coordsList.slice(1, coordsList.length-1).join("|");
+    return "https://www.google.com/maps/dir/?api=1"
+      + "&origin=" + saddr
+      + "&destination=" + coordsList[coordsList.length-1]
+      + "&waypoints=" + encodeURIComponent(wp)
+      + "&travelmode=walking";
+  }
+
+  function pinLabel(id){
+    if(id === 0) return "S";
+    if(id === PLAN.length-1) return "G";
+    var circled = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫"];
+    return circled[id-1] || String(id);
+  }
+
+  var fullRouteMapInstance = null, fullRouteLayer = null;
+
+  function ensureFullRouteMap(){
+    if(typeof L === "undefined") return;
+    if(!fullRouteMapInstance){
+      var map = L.map("fullRouteMap", { attributionControl: false });
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18
+      }).addTo(map);
+      L.control.attribution({prefix:false}).addAttribution("© OpenStreetMap").addTo(map);
+      fullRouteLayer = L.layerGroup().addTo(map);
+      fullRouteMapInstance = map;
+    }
+    redrawFullRouteMap();
+  }
+
+  function redrawFullRouteMap(){
+    if(!fullRouteMapInstance || !fullRouteLayer) return;
+    fullRouteLayer.clearLayers(); // 古いピンとルート線を全部消す
+
+    var ids = Object.keys(COORDS).map(Number).sort(function(a,b){return a-b;});
+    var latlngs = [];
+    ids.forEach(function(id){
+      var c = COORDS[id];
+      var isStart = id === 0, isGoal = id === ids[ids.length-1];
+      var cls = "routePin" + (isStart ? " start" : (isGoal ? " goal" : ""));
+      var icon = L.divIcon({
+        className: "",
+        html: '<div class="'+cls+'"><span>'+pinLabel(id)+'</span></div>',
+        iconSize: [24,24],
+        iconAnchor: [12,24],
+        popupAnchor: [0,-22]
+      });
+      var marker = L.marker([c.lat, c.lng], {icon: icon}).addTo(fullRouteLayer);
+      marker.bindPopup("<b>"+c.label+"</b>");
+      latlngs.push([c.lat, c.lng]);
+    });
+
+    if(latlngs.length >= 2){
+      L.polyline(latlngs, {color:"#1b3a5c", weight:4, opacity:0.75}).addTo(fullRouteLayer);
+      fullRouteMapInstance.fitBounds(latlngs, {padding:[24,24]});
+    }
+  }
+
+  document.getElementById("fullRouteBtn").addEventListener("click", function(){
+    var wrap = document.getElementById("fullRouteMapWrap");
+    wrap.style.display = "flex";
+    ensureFullRouteMap();
+    setTimeout(function(){
+      if(fullRouteMapInstance) fullRouteMapInstance.invalidateSize();
+    }, 50);
+  });
+  document.getElementById("closeMapBtn").addEventListener("click", function(){
+    document.getElementById("fullRouteMapWrap").style.display = "none";
+  });
+
+  var STORE_KEY = "nightwalk2026_actuals";
+  function loadActuals(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function saveActuals(a){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(a)); }catch(e){}
+  }
+  var actuals = loadActuals();
+
+  var WEATHER_LOG_KEY = "nightwalk2026_weatherlog";
+  function loadWeatherLog(){
+    try{
+      var raw = localStorage.getItem(WEATHER_LOG_KEY);
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function saveWeatherLog(){
+    try{ localStorage.setItem(WEATHER_LOG_KEY, JSON.stringify(weatherLog)); }catch(e){}
+  }
+  var weatherLog = loadWeatherLog();
+  function recordWeather(id, role){
+    if(!currentWeather) return;
+    weatherLog[id+"_"+role] = {
+      temp: currentWeather.temp,
+      humidity: currentWeather.humidity,
+      code: currentWeather.code
+    };
+    saveWeatherLog();
+  }
+  function weatherLogText(id, role){
+    var w = weatherLog[id+"_"+role];
+    if(!w) return "";
+    var t = weatherCodeText(w.code);
+    return (t ? t+"／" : "") + w.temp + "℃／湿度" + w.humidity + "%";
+  }
+
+  var USERNAME_KEY = "nightwalk2026_username";
+  function loadUserName(){
+    try{ return localStorage.getItem(USERNAME_KEY) || ""; }catch(e){ return ""; }
+  }
+  function saveUserName(name){
+    try{ localStorage.setItem(USERNAME_KEY, name); }catch(e){}
+  }
+  var userName = loadUserName();
+
+  function switchPlan(key){
+    if(key === currentPlanKey) return;
+    currentPlanKey = key;
+    PLAN = (key === "fast") ? PLAN_FAST : PLAN_NORMAL;
+    try{ localStorage.setItem(PLAN_KEY_STORAGE, key); }catch(e){}
+    currentLegIndex = 1;
+    updatePlanSwitcherUI();
+    refreshAll();
+  }
+  function updatePlanSwitcherUI(){
+    var nb = document.getElementById("planNormalBtn");
+    var fb = document.getElementById("planFastBtn");
+    if(!nb || !fb) return;
+    nb.classList.toggle("active", currentPlanKey==="normal");
+    fb.classList.toggle("active", currentPlanKey==="fast");
+    nb.textContent = route.plans[0].name;
+    fb.textContent = route.plans[1].name;
+    var pl = (currentPlanKey==="fast") ? PLAN_FAST : PLAN_NORMAL;
+    var km=0, walk=0, rest=0;
+    for(var i=1;i<pl.length;i++){ km+=pl[i].dist||0; walk+=pl[i].walkMin||0; rest+=pl[i].restMin||0; }
+    document.getElementById("planNote").textContent =
+      (currentPlanKey==="fast" ? route.plans[1].name : route.plans[0].name)
+      + "：全" + (pl.length-1) + "区間 " + km.toFixed(1) + "km ／ 歩行 " + fmtDurationMin(walk)
+      + " ／ 休憩 " + fmtDurationMin(rest);
+  }
+
+  function pad2(n){ return (n<10?"0":"")+n; }
+  function fmtTime(d){
+    if(!d) return "--:--";
+    return pad2(d.getHours())+":"+pad2(d.getMinutes());
+  }
+  function fmtTimeWithDate(d, refDate){ return fmtTime(d); }
+  function fmtDelta(minutes){
+    if(minutes === null || minutes === undefined || isNaN(minutes)) return null;
+    var m = Math.round(minutes);
+    if(m === 0) return {text:"予定通り", cls:"flat"};
+    if(m < 0) return {text:(-m)+"分早い", cls:"ahead"};
+    return {text:m+"分遅れ", cls:"behind"};
+  }
+  function fmtDurationMin(min){
+    if(min===null||min===undefined||isNaN(min)) return "--";
+    min = Math.round(min);
+    var h = Math.floor(Math.abs(min)/60), m = Math.abs(min)%60;
+    var sign = min<0 ? "-" : "";
+    return sign+(h>0? h+"時間":"")+m+"分";
+  }
+  function formatPaceMinSec(paceMinPerKm){
+    if(paceMinPerKm===null||paceMinPerKm===undefined||isNaN(paceMinPerKm)) return "―";
+    var totalSec = Math.round(paceMinPerKm*60);
+    var m = Math.floor(totalSec/60), s = totalSec%60;
+    return m+"分"+pad2(s)+"秒/km";
+  }
+  function paceFromSpeed(speedKmh){
+    if(!speedKmh) return "―";
+    return formatPaceMinSec(60/speedKmh);
+  }
+  function combineWithBestDate(hhmm, refDate){
+    if(!hhmm || !refDate) return null;
+    var parts = hhmm.split(":");
+    var hh = parseInt(parts[0],10), mm = parseInt(parts[1],10);
+    if(isNaN(hh)||isNaN(mm)) return null;
+    var best = null, bestDiff = Infinity;
+    [-1,0,1].forEach(function(offset){
+      var d = new Date(refDate.getTime());
+      d.setDate(d.getDate()+offset);
+      d.setHours(hh, mm, 0, 0);
+      var diff = Math.abs(d.getTime() - refDate.getTime());
+      if(diff < bestDiff){ bestDiff = diff; best = d; }
+    });
+    return best;
+  }
+  function toTimeInputValue(d){
+    return d ? pad2(d.getHours())+":"+pad2(d.getMinutes()) : "";
+  }
+  function timeInputHtml(role, id, valueDate, hintText){
+    var html = '<div class="inputRow">'
+      + '<input type="time" data-role="'+role+'" data-id="'+id+'" value="'+toTimeInputValue(valueDate)+'">'
+      + '<button type="button" class="clearBtn" data-clear-role="'+role+'" data-clear-id="'+id+'">×</button>'
+      + '</div>';
+    if(hintText) html += '<div class="hintText">'+hintText+'</div>';
+    return html;
+  }
+
+  // ---------- 実績計算(逐次処理) ----------
+  function computeSchedule(){
+    var rows = [];
+    var refDepart = null;
+    var paceSum = 0, paceCount = 0;
+    var paceFactor = 1;
+    var lastActualIdx = -1;
+    var startIsActual = false;
+
+    for(var i=0;i<PLAN.length;i++){
+      var p = PLAN[i];
+      var act = actuals[p.id] || {};
+
+      if(p.type === "start"){
+        var actualDepart0 = act.depart ? combineWithBestDate(act.depart, p.departDate) : null;
+        var effectiveDepart = actualDepart0 || p.departDate;
+        startIsActual = !!actualDepart0;
+        refDepart = effectiveDepart;
+        if(actualDepart0) lastActualIdx = i;
+        rows.push({
+          plan:p, plannedArrive:null, plannedDepart:p.departDate,
+          actualArrive:null, actualDepart:actualDepart0,
+          displayDepart:effectiveDepart, isActualDepart:!!actualDepart0,
+          predictedArrive:null, deltaWalkMin:null, restActualMin:null, deltaRestMin:null,
+          walkActualMin:null
+        });
+        continue;
+      }
+
+      var plannedArrive = p.arriveDate;
+      var plannedDepart = p.departDate;
+      var arriveBase = refDepart || plannedArrive;
+      var actualArrive = act.arrive ? combineWithBestDate(act.arrive, arriveBase) : null;
+      if(actualArrive && refDepart && actualArrive.getTime() < refDepart.getTime()){
+        actualArrive = new Date(actualArrive.getTime() + 24*60*60000);
+      }
+
+      var predictedArrive = refDepart ? new Date(refDepart.getTime() + p.walkMin*60000*paceFactor) : null;
+
+      var walkActualMin = null, deltaWalkMin = null;
+      if(actualArrive && refDepart){
+        walkActualMin = (actualArrive.getTime() - refDepart.getTime())/60000;
+        deltaWalkMin = walkActualMin - p.walkMin;
+        var usable = (walkActualMin > 0) && (startIsActual || i > 1);
+        if(usable){
+          var ratio = p.walkMin>0 ? (walkActualMin / p.walkMin) : 1;
+          ratio = Math.max(0.5, Math.min(2.0, ratio));
+          paceSum += ratio; paceCount++;
+          paceFactor = paceSum / paceCount;
+        } else {
+          walkActualMin = null;
+          deltaWalkMin = null;
+        }
+        lastActualIdx = i;
+      }
+
+      // 到着時刻がある場合はそれを基準に日付を決め、日付またぎでの休憩時間マイナスを防ぐ
+      var actualDepartUser = null;
+      if(p.type !== "goal" && act.depart){
+        var departBase = actualArrive || plannedDepart;
+        actualDepartUser = combineWithBestDate(act.depart, departBase);
+        if(actualArrive && actualDepartUser && actualDepartUser.getTime() < actualArrive.getTime()){
+          actualDepartUser = new Date(actualDepartUser.getTime() + 24*60*60000);
+        }
+        lastActualIdx = i;
+      }
+
+      var actualDepartEffective = null;
+      if(p.type !== "goal"){
+        actualDepartEffective = actualDepartUser || (actualArrive ? new Date(actualArrive.getTime()+p.restMin*60000) : null);
+      }
+
+      var restActualMin = null, deltaRestMin = null;
+      if(actualArrive && actualDepartUser){
+        restActualMin = (actualDepartUser.getTime()-actualArrive.getTime())/60000;
+        deltaRestMin = restActualMin - p.restMin;
+      }
+
+      var displayDepart;
+      if(p.type === "goal"){
+        displayDepart = null;
+      } else if(actualDepartEffective){
+        displayDepart = actualDepartEffective;
+      } else {
+        displayDepart = new Date(predictedArrive.getTime()+p.restMin*60000*1);
+      }
+
+      rows.push({
+        plan:p, plannedArrive:plannedArrive, plannedDepart:plannedDepart,
+        actualArrive:actualArrive, actualDepart:actualDepartUser,
+        displayDepart:displayDepart, isActualDepart:!!actualDepartUser,
+        predictedArrive:predictedArrive, deltaWalkMin:deltaWalkMin,
+        restActualMin:restActualMin, deltaRestMin:deltaRestMin,
+        walkActualMin:walkActualMin
+      });
+
+      refDepart = displayDepart;
+    }
+
+    return {rows:rows, paceFactor:paceFactor, lastActualIdx:lastActualIdx};
+  }
+
+  function renderSummary(sched){
+    var rows = sched.rows;
+    var goalRow = rows[rows.length-1];
+    var el = document.getElementById("summaryPanel");
+
+    var lastIdx = sched.lastActualIdx;
+    var statusHtml = "";
+    if(lastIdx < 0){
+      statusHtml = '<div class="row"><span class="label">現在の状況</span><div class="valueLine"><span class="value">出発前</span></div></div>';
+    } else {
+      var lastRow = rows[lastIdx];
+      var label = lastRow.plan.type==="start" ? "スタート地点を出発" : (lastRow.actualArrive ? lastRow.plan.name+" に到着済み" : lastRow.plan.name+" を出発");
+      statusHtml = '<div class="row"><span class="label">現在の状況</span><div class="valueLine"><span class="value">'+label+'</span></div></div>';
+    }
+
+    var nextRow = null;
+    for(var i=1;i<rows.length;i++){
+      if(!rows[i].actualArrive){ nextRow = rows[i]; break; }
+    }
+    var nextHtml = "";
+    if(nextRow){
+      var rawDiff = (nextRow.predictedArrive && nextRow.plannedArrive)
+        ? (nextRow.predictedArrive-nextRow.plannedArrive)/60000 : null;
+      var d = (rawDiff !== null && Math.abs(rawDiff) <= 180) ? fmtDelta(rawDiff) : null;
+      nextHtml = '<div class="row"><span class="label">次の到着予想：'+nextRow.plan.name.replace(/^[①②③④⑤⑥⑦⑧]/,"")+'</span>'+
+        '<div class="valueLine"><span class="value">'+fmtTimeWithDate(nextRow.predictedArrive, PLAN[0].departDate)+'</span>'+
+        (d? ' <span class="delta '+d.cls+'">('+d.text+')</span>':'')+'</div></div>';
+    }
+
+    var goalPredicted = goalRow.actualArrive || goalRow.predictedArrive;
+    var goalPlan = PLAN[PLAN.length-1];
+    var goalRaw = (goalPredicted && goalPlan && goalPlan.arriveDate)
+      ? (goalPredicted-goalPlan.arriveDate)/60000 : null;
+    var goalDelta = (goalRaw !== null && Math.abs(goalRaw) <= 180) ? fmtDelta(goalRaw) : null;
+    var goalHtml = '<div class="row"><span class="label">ゴール到着予想（猿田彦神社）</span>'+
+      '<div class="valueLine"><span class="value big">'+fmtTimeWithDate(goalPredicted, PLAN[0].departDate)+'</span>'+
+      (goalDelta? ' <span class="delta '+goalDelta.cls+'">('+goalDelta.text+')</span>':'')+'</div></div>';
+
+    var paceHtml = '<div class="row"><span class="label">現在のペース（予定比）</span><div class="valueLine"><span class="value">'+Math.round(sched.paceFactor*100)+'%</span></div></div>';
+
+    el.innerHTML = statusHtml + nextHtml + goalHtml + paceHtml;
+  }
+
+  function legCardHtml(legNo, sched, big){
+    var fromRow = sched.rows[legNo-1], toRow = sched.rows[legNo];
+    var fromP = fromRow.plan, toP = toRow.plan;
+    var isGoalLeg = toP.type === "goal";
+
+    var cls = "card"+(big?" bigcard":"");
+    var badge = "";
+    if(toRow.actualArrive){
+      badge = '<span class="badge done">完了</span>';
+    } else if(legNo === firstUnfinishedLeg(sched)){
+      badge = '<span class="badge next">現在の区間</span>';
+    }
+    if(legNo === firstUnfinishedLeg(sched)) cls += " current";
+
+    var fromName = fromP.name.replace(/^出発：/,"");
+    var toName = toP.name.replace(/^ゴール：/,"");
+
+    var html = '<div class="'+cls+'" data-leg="'+legNo+'">';
+    html += '<div class="legHead"><span class="legNo">区間'+legNo+'</span>'+badge+'</div>';
+    html += '<div class="legRoute">'+fromName+'<span class="arrow"> → </span>'+toName+'</div>';
+
+    html += '<div class="planInfo">'
+      + '<div class="planInfoLine">距離 '+toP.dist.toFixed(1)+'km</div>'
+      + '<div class="planInfoLine">予定ペース '+paceFromSpeed(toP.speed)+'</div>'
+      + '<div class="planInfoLine">歩行時間 '+fmtDurationMin(toP.walkMin)+'</div>'
+      + '</div>';
+
+    var mapUrl = mapUrlFor(toP.id);
+    if(mapUrl){
+      html += '<a class="mapLink" href="'+mapUrl+'" target="_blank" rel="noopener">🚶 '+toName+' への現在地からのルート</a>';
+    }
+
+    html += '<div class="quickRow">';
+    html += '<button type="button" class="quickBtn departBtn" data-quick="depart" data-id="'+fromP.id+'" data-name="'+fromName+'">🚶 出発</button>';
+    html += '<button type="button" class="quickBtn arriveBtn" data-quick="arrive" data-id="'+toP.id+'" data-name="'+toName+'">🏁 到着</button>';
+    html += '</div>';
+
+    var departHint = (!fromRow.actualDepart && fromRow.actualArrive)
+      ? ("未入力の場合 "+toTimeInputValue(new Date(fromRow.actualArrive.getTime()+fromP.restMin*60000))+" として計算") : null;
+    html += '<div class="subHead">'+fromName+' を出発</div>';
+    html += '<div class="grid2">';
+    html += '<div class="field"><span class="lab">予定出発</span><span class="planned">'+fmtTime(fromRow.plannedDepart)+'</span></div>';
+    html += '<div class="field"><span class="lab">実際出発</span>'+timeInputHtml('depart', fromP.id, fromRow.actualDepart, departHint)+'</div>';
+    html += '</div>';
+
+    html += '<div class="subHead">'+toName+' に到着</div>';
+    html += '<div class="grid2">';
+    html += '<div class="field"><span class="lab">予定到着</span><span class="planned">'+fmtTime(toRow.plannedArrive)+'</span></div>';
+    html += '<div class="field"><span class="lab">実際到着</span>'+timeInputHtml('arrive', toP.id, toRow.actualArrive, null)+'</div>';
+    html += '</div>';
+
+    if(toRow.actualArrive){
+      var dwalk = fmtDelta(toRow.deltaWalkMin);
+      html += '<div class="stat-line"><span class="k">実際の歩行時間</span><span class="v">'+fmtDurationMin(toRow.walkActualMin)+
+        (dwalk? ' <span class="delta '+dwalk.cls+'">（'+dwalk.text+'）</span>':'')+'</span></div>';
+      if(toRow.walkActualMin && toP.dist){
+        html += '<div class="stat-line"><span class="k">実際の平均ペース</span><span class="v">'+formatPaceMinSec(toRow.walkActualMin/toP.dist)+'</span></div>';
+      }
+    }
+    if(!isGoalLeg && toRow.actualArrive && toRow.actualDepart){
+      html += '<div class="stat-line"><span class="k">'+toName+' の休憩時間</span><span class="v">'+fmtDurationMin(toRow.restActualMin)+'</span></div>';
+    }
+
+    if(!toRow.actualArrive && toRow.predictedArrive){
+      var d = fmtDelta(toRow.plannedArrive ? (toRow.predictedArrive-toRow.plannedArrive)/60000 : null);
+      html += '<div class="predict">現在のペースでの到着予想：'+fmtTime(toRow.predictedArrive)+
+        (d? ' <span class="delta '+d.cls+'">（'+d.text+'）</span>':'')+'</div>';
+    }
+
+    html += '<div class="paceCheckRow">'
+      + '<button type="button" class="paceCheckBtn" data-pc-id="'+toP.id+'">📊 ペースチェック（直近1分）</button>'
+      + '<div class="paceResult"></div>'
+      + '</div>';
+
+    html += '</div>';
+    return html;
+  }
+
+  function firstUnfinishedLeg(sched){
+    for(var i=1;i<sched.rows.length;i++){
+      if(!sched.rows[i].actualArrive) return i;
+    }
+    return sched.rows.length-1;
+  }
+
+  function renderOverview(sched){
+    var el = document.getElementById("viewOverview");
+    var html = "";
+    for(var i=1;i<sched.rows.length;i++){
+      html += legCardHtml(i, sched, false);
+    }
+    el.innerHTML = html;
+  }
+
+  var currentLegIndex = 1;
+  function renderLegSwitcher(sched){
+    var el = document.getElementById("legSwitcher");
+    var html = "";
+    for(var i=1;i<PLAN.length;i++){
+      html += '<button data-idx="'+i+'" class="'+(i===currentLegIndex?"active":"")+'">区間'+i+'</button>';
+    }
+    el.innerHTML = html;
+    Array.prototype.forEach.call(el.querySelectorAll("button"), function(btn){
+      btn.addEventListener("click", function(){
+        currentLegIndex = parseInt(this.getAttribute("data-idx"),10);
+        refreshAll();
+      });
+    });
+  }
+  function renderLegDetail(sched){
+    var el = document.getElementById("legDetail");
+    el.innerHTML = legCardHtml(currentLegIndex, sched, true);
+    document.getElementById("prevLegBtn").disabled = currentLegIndex<=1;
+    document.getElementById("nextLegBtn").disabled = currentLegIndex>=PLAN.length-1;
+  }
+
+  // ---------- 入力イベント（手動編集・クリア時も見守り側へ同期） ----------
+  function attachInputHandlers(root){
+    var inputs = root.querySelectorAll('input[type="time"]');
+    Array.prototype.forEach.call(inputs, function(inp){
+      inp.addEventListener("change", function(){
+        var id = this.getAttribute("data-id");
+        var role = this.getAttribute("data-role");
+        if(!actuals[id]) actuals[id] = {};
+        actuals[id][role] = this.value || null;
+        saveActuals(actuals);
+        refreshAll();
+        syncToWatcher("edit", parseInt(id,10));
+      });
+    });
+    var clearBtns = root.querySelectorAll('.clearBtn');
+    Array.prototype.forEach.call(clearBtns, function(btn){
+      btn.addEventListener("click", function(){
+        var id = this.getAttribute("data-clear-id");
+        var role = this.getAttribute("data-clear-role");
+        if(actuals[id]) actuals[id][role] = null;
+        saveActuals(actuals);
+        refreshAll();
+        syncToWatcher("clear", parseInt(id,10));
+      });
+    });
+    var quickBtns = root.querySelectorAll('.quickBtn');
+    Array.prototype.forEach.call(quickBtns, function(btn){
+      btn.addEventListener("click", function(){
+        var id = this.getAttribute("data-id");
+        var role = this.getAttribute("data-quick");
+        var name = this.getAttribute("data-name");
+        var now = new Date();
+        var hhmm = pad2(now.getHours())+":"+pad2(now.getMinutes());
+        if(!actuals[id]) actuals[id] = {};
+        actuals[id][role] = hhmm;
+        saveActuals(actuals);
+        recordWeather(id, role);
+        refreshAll();
+        syncToWatcher(role, parseInt(id,10));
+        var lineText = buildQuickMessage(role, parseInt(id,10), name, hhmm);
+        showMilestone(role, parseInt(id,10), name, function(){
+          sendLineMessage(lineText);
+        });
+      });
+    });
+    var pcBtns = root.querySelectorAll('.paceCheckBtn');
+    Array.prototype.forEach.call(pcBtns, function(btn){
+      btn.addEventListener("click", function(){
+        var id = this.getAttribute("data-pc-id");
+        var box = this.parentNode ? this.parentNode.querySelector(".paceResult") : null;
+        startPaceCheck(id, box);
+      });
+    });
+  }
+
+  var paceTimer = null;
+  var paceTargetId = null;
+  var paceTargetEl = null;
+
+  function startPaceCheck(id, box){
+    if(paceTimer){ clearInterval(paceTimer); paceTimer = null; }
+    paceTargetId = id;
+    paceTargetEl = box || null;
+    primeAudio();
+    tickPaceCheck(true);
+    paceTimer = setInterval(function(){ tickPaceCheck(false); }, 1000);
+  }
+
+  function tickPaceCheck(isFirst){
+    var id = paceTargetId;
+    var resultEl = paceTargetEl;
+    if(!resultEl || !resultEl.parentNode){ clearInterval(paceTimer); paceTimer = null; return; }
+    var planLeg = PLAN[parseInt(id,10)];
+    var res = computeRecentPace();
+
+    if(res.error){
+      resultEl.className = "paceResult show neutral";
+      if(res.error === "計測時間不足"){
+        var remain = Math.max(1, Math.ceil(MIN_SPAN_SEC - (res.spanSec||0)));
+        resultEl.innerHTML = "⏱ 計測中です（あと約"+remain+"秒）<br>"
+          + "<span style='font-weight:600;font-size:11.5px'>歩き続けてください。計測できたら振動でお知らせします。</span>";
+      } else if(res.error === "移動距離不足"){
+        resultEl.innerHTML = "⏱ 計測中です<br>"
+          + "<span style='font-weight:600;font-size:11.5px'>移動が検出できていません（直近1分で約"+Math.round(res.distM)+"m）。歩き続けてください。</span>";
+      } else {
+        resultEl.innerHTML = "⏱ GPSを取得中です<br>"
+          + "<span style='font-weight:600;font-size:11.5px'>空の見える場所で歩き続けてください。</span>";
+      }
+      return;
+    }
+
+    clearInterval(paceTimer); paceTimer = null;
+    var plannedPace = 60/planLeg.speed;
+    var diff = res.pace - plannedPace;
+    var cls, label, diffText, tone;
+    var absSec = Math.round(Math.abs(diff)*60);
+    var dm = Math.floor(absSec/60), ds = absSec%60;
+    var diffStr = (dm>0? dm+"分":"") + pad2(ds) + "秒";
+    if(diff >= 1.0){
+      cls="red"; label="⚠️ 遅れています"; diffText="予定より "+diffStr+"/km 遅い"; tone="slow";
+    } else if(diff <= -1.0){
+      cls="yellow"; label="⚡️ 速すぎます"; diffText="予定より "+diffStr+"/km 速い"; tone="fast";
+    } else {
+      cls="blue"; label="✓ 順調です"; tone="ok";
+      diffText = absSec<5 ? "ほぼ予定どおり"
+        : "予定より "+diffStr+"/km "+(diff>0?"遅い":"速い");
+    }
+    resultEl.className = "paceResult show flash "+cls;
+    setTimeout(function(){
+      if(resultEl) resultEl.className = "paceResult show "+cls;
+    }, 2600);
+    resultEl.innerHTML = label
+      + "<br>実際 "+formatPaceMinSec(res.pace)+" ／ 予定 "+paceFromSpeed(planLeg.speed)
+      + "<br>"+diffText
+      + "<br><span style='font-weight:600;font-size:11px;opacity:.75'>直近"+Math.round(res.spanSec)+"秒／"+Math.round(res.distM)+"mで計測</span>";
+
+    playPaceAlarm(tone);
+    vibratePattern(tone);
+  }
+
+  function vibratePattern(tone){
+    if(!navigator.vibrate) return;
+    var pat = (tone === "ok") ? [140, 120, 140] : (tone === "fast") ? [90, 90, 90, 90, 90] : [400, 200, 400];
+    try{ navigator.vibrate(pat); }catch(e){}
+  }
+
+  var audioCtx = null;
+  function primeAudio(){
+    try{
+      if(!audioCtx){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return;
+        audioCtx = new AC();
+      }
+      if(audioCtx.state === "suspended") audioCtx.resume();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.01);
+    }catch(e){}
+  }
+
+  function beep(freq, startAt, dur, vol){
+    try{
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, startAt);
+      g.gain.exponentialRampToValueAtTime(vol, startAt + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(startAt); o.stop(startAt + dur + 0.02);
+    }catch(e){}
+  }
+
+  function playPaceAlarm(tone){
+    if(!audioCtx) return;
+    try{ if(audioCtx.state === "suspended") audioCtx.resume(); }catch(e){}
+    var t = audioCtx.currentTime + 0.05;
+    if(tone === "ok"){
+      beep(880, t, 0.16, 0.25); beep(1320, t + 0.20, 0.22, 0.25);
+    } else if(tone === "fast"){
+      beep(1046, t, 0.12, 0.25); beep(1046, t + 0.16, 0.12, 0.25); beep(1046, t + 0.32, 0.12, 0.25);
+    } else {
+      beep(440, t, 0.30, 0.28); beep(330, t + 0.36, 0.42, 0.28);
+    }
+  }
+
+  var posBuffer = [];
+  var lastRawPosition = null;
+  var MIN_SPAN_SEC = 40;
+  var MIN_DIST_M = 25;
+  var MAX_ACCURACY_M = 30;
+  var geoWatchId = null;
+
+  function pushPosition(lat, lng, acc, t){
+    lastRawPosition = { t: t || Date.now(), lat: lat, lng: lng, acc: (typeof acc==="number"?acc:null) };
+    if(typeof acc === "number" && acc > MAX_ACCURACY_M) return;
+    posBuffer.push(lastRawPosition);
+    var cutoff = Date.now() - 3*60000;
+    while(posBuffer.length && posBuffer[0].t < cutoff) posBuffer.shift();
+  }
+
+  function startPositionTracking(){
+    if(geoWatchId !== null || !("geolocation" in navigator)) return;
+    try{
+      geoWatchId = navigator.geolocation.watchPosition(function(pos){
+        pushPosition(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, pos.timestamp);
+        if(!currentWeather) loadWeather();
+      }, function(){}, { enableHighAccuracy:true, maximumAge:0, timeout:20000 });
+    }catch(e){}
+  }
+  function haversineKm(lat1,lng1,lat2,lng2){
+    var R = 6371;
+    var dLat = (lat2-lat1)*Math.PI/180;
+    var dLng = (lng2-lng1)*Math.PI/180;
+    var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function computeRecentPace(){
+    var now = Date.now();
+    var windowStart = now - 60000;
+    var samples = posBuffer.filter(function(p){ return p.t >= windowStart; });
+    if(samples.length < 2) return {error:"サンプル不足"};
+    var first = samples[0], last = samples[samples.length-1];
+    var spanSec = (last.t - first.t)/1000;
+    if(spanSec < MIN_SPAN_SEC) return {error:"計測時間不足", spanSec:spanSec};
+    var distM = haversineKm(first.lat, first.lng, last.lat, last.lng) * 1000;
+    if(distM < MIN_DIST_M) return {error:"移動距離不足", spanSec:spanSec, distM:distM};
+    return {pace: (spanSec/60)/(distM/1000), spanSec:spanSec, distM:distM};
+  }
+
+  var DEFAULT_WATCH_URL = "https://script.google.com/macros/s/AKfycbzThRavDjZb_SnOh1jfFOTtciuD1ODOcxMCa24CJAM48R4ubtMSxYkY_WNPFUtsLuAs/exec";
+  function defaultWatchUrl(){
+    return (DEFAULT_WATCH_URL.indexOf("__") === 0) ? "" : DEFAULT_WATCH_URL;
+  }
+  var PAIR_KEY = "nightwalk2026_paircode";
+  function loadWatchUrl(){ return defaultWatchUrl(); }
+  function loadPairCode(){ try{ return localStorage.getItem(PAIR_KEY) || ""; }catch(e){ return ""; } }
+  var watchUrl = loadWatchUrl();
+  var pairCode = loadPairCode();
+
+  function generatePairCode(){
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var s = "";
+    for(var i=0;i<6;i++) s += chars.charAt(Math.floor(Math.random()*chars.length));
+    return "NW-" + s;
+  }
+
+  var PARENT_TEL_KEY = "nightwalk2026_parenttel";
+  function loadParentTel(){ try{ return localStorage.getItem(PARENT_TEL_KEY) || ""; }catch(e){ return ""; } }
+  var parentTel = loadParentTel();
+
+  var WAKE_KEY = "nightwalk2026_wakelock";
+  function loadWakePref(){
+    try{ return localStorage.getItem(WAKE_KEY) === "1"; }catch(e){ return false; }
+  }
+  var wakePref = loadWakePref();
+  var wakeLockObj = null;
+
+  function requestWakeLock(){
+    if(!("wakeLock" in navigator)) return;
+    try{
+      navigator.wakeLock.request("screen").then(function(w){
+        wakeLockObj = w;
+        w.addEventListener("release", function(){ wakeLockObj = null; });
+        updateWakeUI();
+      }).catch(function(){ updateWakeUI(); });
+    }catch(e){ updateWakeUI(); }
+  }
+  function releaseWakeLock(){
+    try{ if(wakeLockObj) wakeLockObj.release(); }catch(e){}
+    wakeLockObj = null;
+  }
+  function applyWakePref(){
+    if(wakePref) requestWakeLock(); else releaseWakeLock();
+    updateWakeUI();
+  }
+  function updateWakeUI(){
+    var nb = document.getElementById("wakeOffBtn");
+    var sb = document.getElementById("wakeOnBtn");
+    var note = document.getElementById("wakeNote");
+    if(nb) nb.classList.toggle("active", !wakePref);
+    if(sb) sb.classList.toggle("active", wakePref);
+    if(!note) return;
+    if(!("wakeLock" in navigator)){
+      note.textContent = "この端末では画面スリープ防止に対応していません。iPhoneの「設定」→「画面表示と明るさ」→「自動ロック」を「しない」にしてお使いください。";
+      return;
+    }
+    note.textContent = wakePref
+      ? "画面を消さずに保ちます。ペース計測が続けられますが、電池の消費が大きくなります。"
+      : "通常どおり画面が自動で消えます。電池は長持ちしますが、画面が消えている間はペース計測のデータが溜まりません。";
+  }
+  function setWakePref(v){
+    wakePref = v;
+    try{ localStorage.setItem(WAKE_KEY, v ? "1" : "0"); }catch(e){}
+    applyWakePref();
+  }
+
+  function latestPosition(){
+    if(lastRawPosition) return lastRawPosition;
+    if(posBuffer.length) return posBuffer[posBuffer.length-1];
+    return null;
+  }
+
+  function syncToWatcher(eventName, legId){
+    if(!watchUrl || !pairCode) return;
+    var pos = latestPosition();
+    var payload = {
+      pair: pairCode,
+      name: userName || "",
+      planKey: currentPlanKey,
+      event: eventName || "ping",
+      legId: (legId === undefined || legId === null) ? null : legId,
+      lat: pos ? pos.lat : null,
+      lng: pos ? pos.lng : null,
+      actuals: actuals,
+      weather: weatherLog,
+      route: route
+    };
+    try{
+      fetch(watchUrl, {
+        method: "POST",
+        headers: {"Content-Type":"text/plain;charset=utf-8"},
+        body: JSON.stringify(payload)
+      }).then(function(){ setWatchStatus("送信しました（"+fmtTime(new Date())+"）", false); })
+        .catch(function(){ setWatchStatus("送信できませんでした。通信状況をご確認ください。", true); });
+    }catch(e){
+      setWatchStatus("送信できませんでした。", true);
+    }
+  }
+  function setWatchStatus(text, isErr){
+    var el = document.getElementById("watchStatus");
+    if(!el) return;
+    el.textContent = text;
+    el.style.color = isErr ? "#c62828" : "";
+  }
+
+  function sendLineMessage(text){
+    try{
+      window.location.href = isIOS()
+        ? "line://msg/text/" + encodeURIComponent(text)
+        : "https://line.me/R/share?text=" + encodeURIComponent(text);
+    }catch(e){}
+  }
+
+  function buildQuickMessage(role, id, placeName, hhmm){
+    var who = userName ? userName+"さんが" : "";
+    var sched = computeSchedule();
+    var row = sched.rows[id];
+    var lines = [];
+
+    if(role === "arrive"){
+      lines.push(hhmm+"に、"+who+placeName+"に無事到着しました！");
+      var p = PLAN[id];
+      if(p && p.dist){
+        lines.push("");
+        lines.push("【完了区間】"+p.dist.toFixed(1)+"km");
+        if(row && row.walkActualMin !== null && row.walkActualMin !== undefined){
+          lines.push("所要時間："+fmtDurationMin(row.walkActualMin));
+          lines.push("平均ペース："+formatPaceMinSec(row.walkActualMin / p.dist));
+        }
+        if(row && row.plannedArrive && row.actualArrive){
+          var d = fmtDelta((row.actualArrive - row.plannedArrive)/60000);
+          if(d) lines.push("予定との差："+d.text);
+        }
+        if(p.restMin > 0) lines.push("休憩予定："+p.restMin+"分");
+      }
+      var wa = weatherLogText(id, "arrive") || weatherSummaryText();
+      if(wa){ lines.push(""); lines.push("【現地の天候】"+wa); }
+    } else {
+      lines.push(hhmm+"に、"+who+placeName+"を出発しました！");
+      var nextLeg = PLAN[id+1];
+      if(nextLeg && nextLeg.dist){
+        var nextRow = sched.rows[id+1];
+        lines.push("");
+        lines.push("【次の区間】"+nextLeg.name);
+        lines.push("距離："+nextLeg.dist.toFixed(1)+"km");
+        lines.push("予定ペース："+paceFromSpeed(nextLeg.speed));
+        if(nextRow && nextRow.predictedArrive) lines.push("到着予想："+fmtTime(nextRow.predictedArrive));
+      }
+      var wd = weatherLogText(id, "depart") || weatherSummaryText();
+      if(wd){ lines.push(""); lines.push("【現地の天候】"+wd); }
+    }
+    return lines.join("\n");
+  }
+
+  function buildSummaryRows(){
+    var sched = computeSchedule();
+    var out = [];
+    for(var i=1;i<sched.rows.length;i++){
+      var fromRow = sched.rows[i-1], toRow = sched.rows[i];
+      var toP = toRow.plan;
+      var pace = (toRow.walkActualMin && toP.dist) ? (toRow.walkActualMin/toP.dist) : null;
+      var deltaMin = (toRow.actualArrive && toRow.plannedArrive)
+        ? (toRow.actualArrive - toRow.plannedArrive)/60000 : null;
+      out.push({
+        legNo: i,
+        fromName: fromRow.plan.name.replace(/^出発：/,""),
+        toName: toP.name.replace(/^ゴール：/,""),
+        dist: toP.dist,
+        plannedPace: 60/toP.speed,
+        actualPace: pace,
+        departActual: fromRow.actualDepart,
+        arriveActual: toRow.actualArrive,
+        departPlanned: fromRow.plannedDepart,
+        arrivePlanned: toRow.plannedArrive,
+        walkMin: toRow.walkActualMin,
+        restMin: toRow.restActualMin,
+        deltaMin: deltaMin,
+        weatherDepart: weatherLogText(fromRow.plan.id, "depart"),
+        weatherArrive: weatherLogText(toP.id, "arrive")
+      });
+    }
+    return out;
+  }
+
+  function buildPaceChartSvg(rows, width, height){
+    var pts = rows.filter(function(r){ return r.actualPace && r.arriveActual; });
+    if(pts.length === 0){
+      return '<div class="chartNote">まだ記録がありません。区間を完了すると、ここにペースの推移が表示されます。</div>';
+    }
+    var W = width||660, H = height||300;
+    var padL = 62, padR = 16, padT = 16, padB = 42;
+    var plotW = W-padL-padR, plotH = H-padT-padB;
+    var t0 = pts[0].arriveActual.getTime();
+    var t1 = pts[pts.length-1].arriveActual.getTime();
+    if(t1 === t0) t1 = t0 + 60000;
+    var paces = pts.map(function(p){ return p.actualPace; })
+      .concat(pts.map(function(p){ return p.plannedPace; }));
+    var pMin = Math.min.apply(null, paces), pMax = Math.max.apply(null, paces);
+    var margin = Math.max(0.6, (pMax-pMin)*0.2);
+    pMin = Math.max(0, pMin-margin); pMax = pMax+margin;
+
+    function X(t){ return padL + (t-t0)/(t1-t0)*plotW; }
+    function Y(p){ return padT + (pMax-p)/(pMax-pMin)*plotH; }
+
+    var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block">';
+    svg += '<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#ffffff"/>';
+    var steps = 4;
+    for(var i=0;i<=steps;i++){
+      var pv = pMin + (pMax-pMin)*i/steps;
+      var y = Y(pv);
+      svg += '<line x1="'+padL+'" y1="'+y.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+y.toFixed(1)+'" stroke="#e6e9ed" stroke-width="1"/>';
+      var mm = Math.floor(pv), ss = Math.round((pv-mm)*60);
+      if(ss===60){ mm+=1; ss=0; }
+      svg += '<text x="'+(padL-8)+'" y="'+(y+4).toFixed(1)+'" font-size="11" fill="#6b7280" text-anchor="end">'+mm+"'"+pad2(ss)+'"</text>';
+    }
+    svg += '<line x1="'+padL+'" y1="'+padT+'" x2="'+padL+'" y2="'+(padT+plotH)+'" stroke="#9aa5b1" stroke-width="1.5"/>';
+    svg += '<line x1="'+padL+'" y1="'+(padT+plotH)+'" x2="'+(W-padR)+'" y2="'+(padT+plotH)+'" stroke="#9aa5b1" stroke-width="1.5"/>';
+
+    var planD = pts.map(function(p,i){ return (i?'L':'M')+X(p.arriveActual.getTime()).toFixed(1)+','+Y(p.plannedPace).toFixed(1); }).join(' ');
+    svg += '<path d="'+planD+'" fill="none" stroke="#b8860b" stroke-width="2" stroke-dasharray="6 4"/>';
+    var actD = pts.map(function(p,i){ return (i?'L':'M')+X(p.arriveActual.getTime()).toFixed(1)+','+Y(p.actualPace).toFixed(1); }).join(' ');
+    svg += '<path d="'+actD+'" fill="none" stroke="#1b3a5c" stroke-width="3"/>';
+
+    pts.forEach(function(p){
+      var x = X(p.arriveActual.getTime()), y = Y(p.actualPace);
+      svg += '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5" fill="#1b3a5c"/>';
+      svg += '<text x="'+x.toFixed(1)+'" y="'+(y-11).toFixed(1)+'" font-size="10" fill="#1b3a5c" text-anchor="middle" font-weight="bold">'+p.legNo+'</text>';
+      svg += '<text x="'+x.toFixed(1)+'" y="'+(padT+plotH+16).toFixed(1)+'" font-size="10" fill="#6b7280" text-anchor="middle">'+fmtTime(p.arriveActual)+'</text>';
+    });
+    svg += '<line x1="'+(padL+4)+'" y1="'+(H-10)+'" x2="'+(padL+30)+'" y2="'+(H-10)+'" stroke="#1b3a5c" stroke-width="3"/>';
+    svg += '<text x="'+(padL+36)+'" y="'+(H-6)+'" font-size="11" fill="#333">実際</text>';
+    svg += '<line x1="'+(padL+80)+'" y1="'+(H-10)+'" x2="'+(padL+106)+'" y2="'+(H-10)+'" stroke="#b8860b" stroke-width="2" stroke-dasharray="6 4"/>';
+    svg += '<text x="'+(padL+112)+'" y="'+(H-6)+'" font-size="11" fill="#333">予定</text>';
+    svg += '<text x="'+(padL-52)+'" y="'+(padT-4)+'" font-size="10" fill="#6b7280">分/km</text>';
+    svg += '</svg>';
+    return svg;
+  }
+
+  function summaryTableHtml(rows){
+    var h = '<tr><th>区間</th><th>出発</th><th>到着</th><th>距離</th><th>平均ペース</th><th>予定ペース</th><th>差</th><th>休憩</th><th>天候(到着時)</th></tr>';
+    rows.forEach(function(r){
+      var dcls = "", dtxt = "―";
+      if(r.deltaMin !== null){
+        var d = fmtDelta(r.deltaMin);
+        dtxt = d.text;
+        if(d.cls === "behind") dcls = "behind";
+        else if(d.cls === "ahead") dcls = "ahead";
+      }
+      h += '<tr>'
+        + '<td class="nm">区間'+r.legNo+'<br><span style="font-weight:600;font-size:10px;color:#6b7280">'+r.toName+'</span></td>'
+        + '<td>'+(r.departActual?fmtTime(r.departActual):"―")+'</td>'
+        + '<td>'+(r.arriveActual?fmtTime(r.arriveActual):"―")+'</td>'
+        + '<td>'+r.dist.toFixed(1)+'km</td>'
+        + '<td>'+(r.actualPace?formatPaceMinSec(r.actualPace):"―")+'</td>'
+        + '<td>'+formatPaceMinSec(r.plannedPace)+'</td>'
+        + '<td class="'+dcls+'">'+dtxt+'</td>'
+        + '<td>'+(r.restMin!==null&&r.restMin!==undefined?fmtDurationMin(r.restMin):"―")+'</td>'
+        + '<td>'+(r.weatherArrive||"―")+'</td>'
+        + '</tr>';
+    });
+    return h;
+  }
+
+  function certData(){
+    var sched = computeSchedule();
+    var rows = buildSummaryRows();
+    var startRow = sched.rows[0];
+    var goalRow  = sched.rows[sched.rows.length-1];
+    var doneKm = 0, totalKm = 0, totWalk = 0, totRest = 0, doneLegs = 0;
+    rows.forEach(function(r){
+      totalKm += r.dist || 0;
+      if(r.arriveActual){ doneKm += r.dist || 0; doneLegs++; }
+      if(r.walkMin) totWalk += r.walkMin;
+      if(r.restMin) totRest += r.restMin;
+    });
+    var startAt = startRow.actualDepart;
+    var goalAt  = goalRow.actualArrive;
+    var elapsed = (startAt && goalAt) ? (goalAt - startAt)/60000 : null;
+    var pace = (totWalk > 0 && doneKm > 0) ? (totWalk/doneKm) : null;
+    var delay = null;
+    if(goalAt && goalRow.plannedArrive){
+      var d = (goalAt - goalRow.plannedArrive)/60000;
+      if(Math.abs(d) <= 180) delay = d;
+    }
+    return {
+      finished: !!goalAt, name: userName || "", title: route.title || "Night Walk", date: route.date || "",
+      fromName: (route.points[0] ? route.points[0].name : "").replace(/^S:/,""),
+      toName: (route.points[route.points.length-1] ? route.points[route.points.length-1].name : "").replace(/^G:/,""),
+      startAt: startAt, goalAt: goalAt, elapsed: elapsed, doneKm: doneKm, totalKm: totalKm,
+      doneLegs: doneLegs, totalLegs: rows.length, walkMin: totWalk, restMin: totRest, pace: pace, delay: delay,
+      temp: tempRange(), humid: humidRange(),
+      planName: (currentPlanKey === "fast") ? route.plans[1].name : route.plans[0].name
+    };
+  }
+
+  function weatherRange(key){
+    var vals = [];
+    for(var k in weatherLog){
+      if(!Object.prototype.hasOwnProperty.call(weatherLog, k)) continue;
+      var w = weatherLog[k];
+      if(w && typeof w[key] === "number") vals.push(w[key]);
+    }
+    if(!vals.length) return null;
+    return { lo: Math.min.apply(null, vals), hi: Math.max.apply(null, vals) };
+  }
+  function tempRange(){
+    var r = weatherRange("temp");
+    if(!r) return null;
+    var lo = Math.round(r.lo), hi = Math.round(r.hi);
+    return (lo === hi) ? (lo + "℃") : (lo + "℃ 〜 " + hi + "℃");
+  }
+  function humidRange(){
+    var r = weatherRange("humidity");
+    if(!r) return null;
+    var lo = Math.round(r.lo), hi = Math.round(r.hi);
+    return (lo === hi) ? (lo + "%") : (lo + "% 〜 " + hi + "%");
+  }
+
+  function buildCertCanvas(){
+    var c = certData();
+    var W = 1000, H = 1414;
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    var g = cv.getContext("2d");
+
+    var bg = g.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,"#0a1730"); bg.addColorStop(0.55,"#12294c"); bg.addColorStop(1,"#0a1628");
+    g.fillStyle = bg; g.fillRect(0,0,W,H);
+
+    for(var i=0;i<70;i++){
+      var sx = Math.random()*W, sy = Math.random()*H*0.42;
+      var r = Math.random()*1.9 + 0.7;
+      g.fillStyle = "rgba(255,255,255," + (0.35 + Math.random()*0.6).toFixed(2) + ")";
+      g.beginPath(); g.arc(sx, sy, r, 0, Math.PI*2); g.fill();
+    }
+
+    var mx = W-170, my = 150, mr = 62;
+    var bx = mx - mr*1.7, by = my - mr*1.7, bs = mr*3.4;
+    var back = null;
+    try{ back = g.getImageData(bx, by, bs, bs); }catch(e){ back = null; }
+    g.fillStyle = "#f6ecc9";
+    g.beginPath(); g.arc(mx, my, mr, 0, Math.PI*2); g.fill();
+    if(back){
+      var tmp = document.createElement("canvas");
+      tmp.width = bs; tmp.height = bs;
+      tmp.getContext("2d").putImageData(back, 0, 0);
+      g.save();
+      g.beginPath(); g.arc(mx - mr*0.62, my - mr*0.28, mr*1.02, 0, Math.PI*2); g.clip();
+      g.drawImage(tmp, bx - mr*0.62, by - mr*0.28);
+      g.restore();
+    } else {
+      g.fillStyle = "#0c1a35";
+      g.beginPath(); g.arc(mx - mr*0.62, my - mr*0.28, mr*1.02, 0, Math.PI*2); g.fill();
+    }
+
+    var pad = 54;
+    var gold = g.createLinearGradient(0,0,W,H);
+    gold.addColorStop(0,"#f3d98c"); gold.addColorStop(0.5,"#d4a933"); gold.addColorStop(1,"#f3d98c");
+    g.strokeStyle = gold; g.lineWidth = 5;
+    roundRect(g, pad, pad, W-pad*2, H-pad*2, 26); g.stroke();
+    g.lineWidth = 1.5;
+    roundRect(g, pad+13, pad+13, W-(pad+13)*2, H-(pad+13)*2, 18); g.stroke();
+
+    g.textAlign = "center";
+    g.fillStyle = gold;
+    g.font = "bold 92px -apple-system, 'Hiragino Mincho ProN', serif";
+    g.fillText(c.finished ? "完 歩 証" : "歩 行 記 録", W/2, 268);
+    g.strokeStyle = "rgba(243,217,140,.55)"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(W/2-150, 300); g.lineTo(W/2+150, 300); g.stroke();
+
+    if(c.name){
+      g.font = "bold 62px -apple-system, 'Hiragino Sans', sans-serif";
+      var nameW = g.measureText(c.name).width;
+      g.font = "600 30px -apple-system, 'Hiragino Sans', sans-serif";
+      var donoW = g.measureText("殿").width;
+      var left = W/2 - (nameW + 18 + donoW)/2;
+      g.textAlign = "left";
+      g.fillStyle = "#ffffff";
+      g.font = "bold 62px -apple-system, 'Hiragino Sans', sans-serif";
+      g.fillText(c.name, left, 400);
+      g.fillStyle = "#cfe0f5";
+      g.font = "600 30px -apple-system, 'Hiragino Sans', sans-serif";
+      g.fillText("殿", left + nameW + 18, 400);
+      g.textAlign = "center";
+    }
+
+    g.fillStyle = "#dbe8fa";
+    g.font = "600 29px -apple-system, 'Hiragino Sans', sans-serif";
+    g.fillText(c.finished ? "あなたは下記のとおり全行程を歩き抜き" : "あなたは下記のとおり歩きました", W/2, 470);
+    if(c.finished) g.fillText("見事に完歩されたことを証します", W/2, 512);
+
+    g.fillStyle = gold;
+    g.font = "bold 132px -apple-system, sans-serif";
+    g.fillText(c.doneKm.toFixed(1), W/2 - 44, 660);
+    g.font = "bold 46px -apple-system, sans-serif";
+    g.fillText("km", W/2 + 118, 660);
+
+    var bx2 = 100, by2 = 716, bw = 508, bh = 396;
+    g.fillStyle = "rgba(255,255,255,.07)";
+    roundRect(g, bx2, by2, bw, bh, 20); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.2)"; g.lineWidth = 1.5;
+    roundRect(g, bx2, by2, bw, bh, 20); g.stroke();
+    drawMieMap(g, bx2 + bw + 20, by2, W - (bx2 + bw + 20) - 100, bh);
+
+    var items = [];
+    if(c.elapsed != null) items.push(["所要時間", fmtDurationMin(c.elapsed)]);
+    if(c.startAt && c.goalAt) items.push(["発着時刻", fmtTime(c.startAt) + " → " + fmtTime(c.goalAt)]);
+    if(c.pace) items.push(["平均ペース", formatPaceMinSec(c.pace)]);
+    items.push(["歩行時間", fmtDurationMin(c.walkMin)]);
+    items.push(["休憩時間", fmtDurationMin(c.restMin)]);
+    items.push(["通過地点", c.doneLegs + " / " + c.totalLegs + " 区間"]);
+    if(c.temp)  items.push(["気温", c.temp]);
+    if(c.humid) items.push(["湿度", c.humid]);
+
+    var step = Math.min(49, (bh - 44) / Math.max(items.length, 1));
+    var ry = by2 + 44;
+    items.forEach(function(it){
+      g.textAlign = "left"; g.fillStyle = "#9fc0e8";
+      g.font = "600 25px -apple-system, 'Hiragino Sans', sans-serif"; g.fillText(it[0], bx2+34, ry);
+      g.textAlign = "right"; g.fillStyle = "#ffffff";
+      g.font = "bold 29px -apple-system, 'Hiragino Sans', sans-serif"; g.fillText(it[1], bx2+bw-34, ry);
+      g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(bx2+30, ry+14); g.lineTo(bx2+bw-30, ry+14); g.stroke();
+      ry += step;
+    });
+
+    g.textAlign = "center"; g.fillStyle = "#ffffff";
+    g.font = "bold 34px -apple-system, 'Hiragino Sans', sans-serif"; g.fillText(c.title, W/2, 1180);
+    g.fillStyle = "#9fc0e8"; g.font = "600 24px -apple-system, 'Hiragino Sans', sans-serif";
+    g.fillText(c.fromName + " → " + c.toName, W/2, 1220);
+    if(c.date){
+      var dt = c.date.split("-");
+      g.fillText(dt[0] + "年" + Number(dt[1]) + "月" + Number(dt[2]) + "日", W/2, 1258);
+    }
+    drawWalker(g, W/2, 1352, 1.25);
+    return cv;
+  }
+
+  var MIE_SHAPE = [
+    [33.723,135.973],[33.728,135.940],[33.800,135.870],[33.824,135.855],
+    [33.864,135.855],[33.869,135.898],[33.881,135.898],[33.897,135.885],
+    [33.909,135.891],[33.909,135.927],[33.929,135.947],[33.923,135.983],
+    [33.935,135.994],[33.955,135.996],[33.955,136.020],[34.012,136.019],
+    [34.022,136.028],[34.023,136.120],[34.028,136.126],[34.085,136.125],
+    [34.147,136.139],[34.192,136.136],[34.231,136.161],[34.251,136.161],
+    [34.286,136.138],[34.346,136.143],[34.382,136.118],[34.396,136.116],
+    [34.424,136.144],[34.456,136.249],[34.483,136.272],[34.509,136.269],
+    [34.516,136.258],[34.520,136.226],[34.537,136.224],[34.557,136.205],
+    [34.565,136.134],[34.590,136.106],[34.642,136.110],[34.659,136.098],
+    [34.673,136.128],[34.690,136.130],[34.751,136.106],[34.775,136.085],
+    [34.794,136.080],[34.815,136.129],[34.850,136.171],[34.880,136.179],
+    [34.897,136.159],[34.906,136.172],[34.883,136.243],[34.875,136.327],
+    [34.906,136.434],[34.932,136.445],[34.976,136.487],[35.005,136.500],
+    [35.049,136.503],[35.151,136.531],[35.171,136.531],[35.196,136.503],
+    [35.211,136.503],[35.229,136.526],[35.241,136.584],[35.258,136.608],
+    [35.258,136.622],[35.215,136.642],[35.185,136.680],[35.165,136.694],
+    [35.154,136.713],[35.143,136.756],[35.089,136.821],[35.065,136.836],
+    [35.042,136.839],[35.031,136.830],[35.010,136.774],[34.957,136.727],
+    [34.913,136.727],[34.869,136.705],[34.779,136.618],[34.738,136.588],
+    [34.682,136.578],[34.670,136.608],[34.598,136.588],[34.593,136.670],
+    [34.584,136.699],[34.536,136.752],[34.516,136.814],[34.480,136.871],
+    [34.461,136.924],[34.430,136.952],[34.416,136.986],[34.396,136.988],
+    [34.360,136.973],[34.339,136.919],[34.325,136.923],[34.322,136.955],
+    [34.295,136.940],[34.259,136.943],[34.246,136.931],[34.240,136.911],
+    [34.242,136.847],[34.246,136.839],[34.262,136.866],[34.278,136.862],
+    [34.290,136.847],[34.294,136.820],[34.278,136.815],[34.282,136.759],
+    [34.296,136.771],[34.308,136.771],[34.320,136.761],[34.320,136.747],
+    [34.273,136.693],[34.257,136.653],[34.258,136.646],[34.277,136.635],
+    [34.280,136.615],[34.244,136.594],[34.240,136.584],[34.240,136.570],
+    [34.258,136.560],[34.258,136.547],[34.226,136.541],[34.220,136.534],
+    [34.220,136.514],[34.232,136.509],[34.232,136.494],[34.208,136.460],
+    [34.208,136.415],[34.196,136.397],[34.189,136.365],[34.165,136.328],
+    [34.147,136.313],[34.115,136.307],[34.095,136.321],[34.085,136.297],
+    [34.099,136.286],[34.099,136.264],[34.087,136.244],[34.068,136.232],
+    [34.053,136.234],[34.040,136.260],[34.021,136.269],[33.997,136.295],
+    [33.988,136.273],[33.968,136.278],[33.967,136.248],[33.978,136.238],
+    [33.978,136.216],[33.957,136.209],[33.919,136.232],[33.918,136.206],
+    [33.926,136.195],[33.926,136.180],[33.905,136.167],[33.906,136.140],
+    [33.889,136.127],[33.875,136.094],[33.828,136.052],[33.725,135.992],
+    [33.723,135.973]
+  ];
+
+  function drawMieMap(g, x, y, w, h){
+    var pts = route.points || [];
+    if(!pts.length) return;
+    var lats = MIE_SHAPE.map(function(p){ return p[0]; });
+    var lngs = MIE_SHAPE.map(function(p){ return p[1]; });
+    var latMin = Math.min.apply(null, lats), latMax = Math.max.apply(null, lats);
+    var lngMin = Math.min.apply(null, lngs), lngMax = Math.max.apply(null, lngs);
+    var pad = 16;
+    var availW = w - pad*2, availH = h - pad*2 - 34;
+    var latSpan = latMax - latMin;
+    var lngSpan = (lngMax - lngMin) * Math.cos((latMin+latMax)/2 * Math.PI/180);
+    var scale = Math.min(availW / lngSpan, availH / latSpan);
+    var ox = x + (w - lngSpan*scale)/2;
+    var oy = y + pad + (availH - latSpan*scale)/2;
+    function X(lng){ return ox + (lng - lngMin) * Math.cos((latMin+latMax)/2 * Math.PI/180) * scale; }
+    function Y(lat){ return oy + (latMax - lat) * scale; }
+
+    g.beginPath();
+    for(var i=0;i<MIE_SHAPE.length;i++){
+      var q = MIE_SHAPE[i];
+      if(i===0) g.moveTo(X(q[1]), Y(q[0])); else g.lineTo(X(q[1]), Y(q[0]));
+    }
+    g.closePath();
+    g.fillStyle = "rgba(255,255,255,.09)"; g.fill();
+    g.strokeStyle = "rgba(200,220,245,.5)"; g.lineWidth = 2; g.stroke();
+
+    g.beginPath();
+    for(var j=0;j<pts.length;j++){
+      var pt = pts[j];
+      if(j===0) g.moveTo(X(Number(pt.lng)), Y(Number(pt.lat)));
+      else g.lineTo(X(Number(pt.lng)), Y(Number(pt.lat)));
+    }
+    g.strokeStyle = "#f3d98c"; g.lineWidth = 4; g.stroke();
+
+    for(var k=0;k<pts.length;k++){
+      var p2 = pts[k];
+      var isEnd = (k===0 || k===pts.length-1);
+      g.beginPath(); g.arc(X(Number(p2.lng)), Y(Number(p2.lat)), isEnd ? 7 : 3.6, 0, Math.PI*2);
+      g.fillStyle = isEnd ? "#ffffff" : "#f3d98c"; g.fill();
+      if(isEnd){ g.strokeStyle = "#d4a933"; g.lineWidth = 2.5; g.stroke(); }
+    }
+    var sp = pts[0], gp = pts[pts.length-1];
+    g.fillStyle = "#ffffff"; g.font = "bold 22px -apple-system, sans-serif";
+    g.textAlign = "right"; g.fillText("S", X(Number(sp.lng)) - 12, Y(Number(sp.lat)) + 7);
+    g.textAlign = "left"; g.fillText("G", X(Number(gp.lng)) + 12, Y(Number(gp.lat)) + 7);
+    g.textAlign = "center"; g.fillStyle = "#9fc0e8";
+    g.font = "600 19px -apple-system, 'Hiragino Sans', sans-serif"; g.fillText("三重県", x + w/2, y + h - 10);
+  }
+
+  function drawWalker(g, cx, baseY, scale){
+    g.save(); g.translate(cx, baseY); g.scale(scale, scale);
+    g.fillStyle = "rgba(243,217,140,.85)";
+    function P(x,y){ return [x*2.1, y*2.1]; }
+    function bar(x0,y0,x1,y1,w){
+      var a=P(x0,y0), b=P(x1,y1), dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy);
+      if(!L) return;
+      var nx=-dy/L, ny=dx/L, hw=w*2.1/2;
+      g.beginPath();
+      g.moveTo(a[0]+nx*hw, a[1]+ny*hw); g.lineTo(b[0]+nx*hw, b[1]+ny*hw);
+      g.lineTo(b[0]-nx*hw, b[1]-ny*hw); g.lineTo(a[0]-nx*hw, a[1]-ny*hw);
+      g.closePath(); g.fill();
+      g.beginPath(); g.arc(a[0],a[1],hw,0,Math.PI*2); g.fill();
+      g.beginPath(); g.arc(b[0],b[1],hw,0,Math.PI*2); g.fill();
+    }
+    var h=P(0,-12.4);
+    g.beginPath(); g.arc(h[0],h[1],1.5*2.1,0,Math.PI*2); g.fill();
+    var t=[P(-1.25,-10.6),P(1.6,-10.9),P(2.35,-3.0),P(-1.95,-2.5)];
+    g.beginPath(); g.moveTo(t[0][0],t[0][1]);
+    for(var i=1;i<t.length;i++) g.lineTo(t[i][0],t[i][1]);
+    g.closePath(); g.fill();
+    bar(-0.2,-2.7,-1.7,0.6,2.6);  bar(-1.7,0.6,-3.5,2.5,2.1);
+    bar(0.25,-2.6,2.0,1.1,2.7);   bar(2.0,1.1,3.2,4.7,2.2);
+    bar(0.55,-10.0,2.6,-8.2,1.9); bar(2.6,-8.2,3.4,-5.6,1.6);
+    bar(-0.6,-10.1,-2.5,-9.0,1.9);bar(-2.5,-9.0,-3.4,-6.4,1.6);
+    g.restore();
+  }
+
+  function buildOneMsgCanvas(m){
+    var W = 900, H = 620;
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var g = cv.getContext("2d");
+    var cols = { good: ["#0f7a35", "#2fbe61"], ok: ["#123a70", "#2f6bb8"], warn: ["#8a5200", "#d99000"] };
+    var c = cols[m.tone] || cols.ok;
+    var grd = g.createLinearGradient(0,0,W,H);
+    grd.addColorStop(0, c[0]); grd.addColorStop(1, c[1]);
+    g.fillStyle = grd; g.fillRect(0,0,W,H);
+    g.fillStyle = "rgba(255,255,255,.16)";
+    for(var i=0;i<26;i++){
+      g.beginPath(); g.arc(Math.random()*W, Math.random()*H, 3 + Math.random()*9, 0, Math.PI*2); g.fill();
+    }
+    g.textAlign = "center"; g.fillStyle = "#ffffff";
+    g.font = "84px -apple-system, 'Hiragino Sans', sans-serif"; g.fillText(m.icon || "", W/2, 168);
+    g.font = "bold 52px -apple-system, 'Hiragino Sans', sans-serif"; g.fillText(m.head || "", W/2, 260);
+    g.font = "600 27px -apple-system, 'Hiragino Sans', sans-serif"; g.fillStyle = "rgba(255,255,255,.93)";
+    wrapText(g, m.sub || "", W/2, 316, W-140, 38);
+    if(m.stats && m.stats.length){
+      var boxY = 372, boxH = 44*m.stats.length + 30;
+      g.fillStyle = "rgba(255,255,255,.18)";
+      roundRect(g, 110, boxY, W-220, boxH, 20); g.fill();
+      g.fillStyle = "#ffffff"; g.font = "bold 26px -apple-system, 'Hiragino Sans', sans-serif";
+      for(var k=0;k<m.stats.length;k++) g.fillText(m.stats[k], W/2, boxY + 44 + k*44);
+    }
+    g.fillStyle = "rgba(255,255,255,.75)"; g.font = "600 20px -apple-system, 'Hiragino Sans', sans-serif";
+    g.fillText((route.title || "Night Walk") + (userName ? "　" + userName : ""), W/2, H-34);
+    return cv;
+  }
+  function roundRect(g,x,y,w,h,r){
+    g.beginPath();
+    g.moveTo(x+r,y); g.lineTo(x+w-r,y); g.quadraticCurveTo(x+w,y,x+w,y+r);
+    g.lineTo(x+w,y+h-r); g.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    g.lineTo(x+r,y+h); g.quadraticCurveTo(x,y+h,x,y+h-r);
+    g.lineTo(x,y+r); g.quadraticCurveTo(x,y,x+r,y); g.closePath();
+  }
+  function wrapText(g, text, cx, y, maxW, lh){
+    var chars = String(text).split(""), line = "";
+    for(var i=0;i<chars.length;i++){
+      var t = line + chars[i];
+      if(g.measureText(t).width > maxW && line){ g.fillText(line, cx, y); line = chars[i]; y += lh; }
+      else { line = t; }
+    }
+    if(line) g.fillText(line, cx, y);
+  }
+
+  function shareOneMessageImage(m){
+    var cv;
+    try{ cv = buildOneMsgCanvas(m); }catch(e){ return; }
+    cv.toBlob(function(blob){
+      if(!blob) return;
+      var file = new File([blob], "nightwalk.png", {type:"image/png"});
+      var text = m.head + (m.stats && m.stats.length ? "\n" + m.stats.join("　/　") : "");
+      var payload = {files:[file]};
+      try{ if(navigator.canShare && navigator.canShare({files:[file], text:text})) payload = {files:[file], text:text}; }catch(e){}
+      if(navigator.canShare && navigator.canShare(payload) && navigator.share){
+        navigator.share(payload).catch(function(err){
+          if(err && err.name === "AbortError") return;
+          downloadBlob(blob, "nightwalk.png", document.getElementById("pdfNote"));
+        });
+      } else {
+        downloadBlob(blob, "nightwalk.png", document.getElementById("pdfNote"));
+      }
+    }, "image/png");
+  }
+
+  var certBlob = null;
+  function renderCert(){
+    var box = document.getElementById("certPreview");
+    var note = document.getElementById("certNote");
+    if(!box) return;
+    var c = certData();
+    if(!c.startAt && c.doneLegs === 0){
+      box.innerHTML = '<div class="waiting">歩き始めると、ここに完歩証が作られます。<br>各地点で「到着」「出発」を押して記録してください。</div>';
+      if(note) note.textContent = "";
+      certBlob = null;
+      return;
+    }
+    var cv;
+    try{ cv = buildCertCanvas(); }
+    catch(e){ box.innerHTML = '<div class="waiting">完歩証を作れませんでした。</div>'; return; }
+    try{ box.innerHTML = '<img src="' + cv.toDataURL("image/png") + '" alt="完歩証">'; }
+    catch(e){ box.innerHTML = '<div class="waiting">完歩証を表示できませんでした。</div>'; return; }
+    if(note){
+      note.style.color = "";
+      note.textContent = c.finished
+        ? "ゴールまで完歩されました。おつかれさまでした。"
+        : "まだ途中の記録です。ゴールすると「完歩証」になります。";
+    }
+    cv.toBlob(function(b){ certBlob = b; }, "image/png");
+  }
+  function certFileName(){
+    var c = certData();
+    var nm = (c.name || "record").replace(/[\\/:*?"<>|\s]/g, "");
+    return "完歩証_" + nm + "_" + (c.date || "") + ".png";
+  }
+  function withCertBlob(cb){
+    if(certBlob){ cb(certBlob); return; }
+    try{ buildCertCanvas().toBlob(function(b){ certBlob = b; cb(b); }, "image/png"); }
+    catch(e){ cb(null); }
+  }
+  document.getElementById("certSaveBtn").addEventListener("click", function(){
+    var note = document.getElementById("certNote");
+    withCertBlob(function(b){
+      if(!b){ if(note){ note.textContent="完歩証を作れませんでした。"; note.style.color="#c62828"; } return; }
+      downloadBlob(b, certFileName(), note);
+    });
+  });
+  document.getElementById("certShareBtn").addEventListener("click", function(){
+    var note = document.getElementById("certNote");
+    withCertBlob(function(b){
+      if(!b){ if(note){ note.textContent="完歩証を作れませんでした。"; note.style.color="#c62828"; } return; }
+      var c = certData();
+      var file = new File([b], certFileName(), {type:"image/png"});
+      var text = (c.finished ? "完歩しました！ " : "") + c.title + "　" + c.doneKm.toFixed(1) + "km"
+        + (c.elapsed != null ? "　" + fmtDurationMin(c.elapsed) : "");
+      var payload = {files:[file]};
+      try{ if(navigator.canShare && navigator.canShare({files:[file], text:text})) payload = {files:[file], text:text}; }catch(e){}
+      if(navigator.canShare && navigator.canShare(payload) && navigator.share){
+        navigator.share(payload).catch(function(err){
+          if(err && err.name === "AbortError") return;
+          downloadBlob(b, certFileName(), note);
+        });
+      } else {
+        downloadBlob(b, certFileName(), note);
+      }
+    });
+  });
+
+  // ---------- メッセージの記録（actuals からの再構築に一本化） ----------
+  var msgLogForImage = [];
+  function buildMsgLogFromActuals(){
+    var out = [];
+    var sched = computeSchedule();
+    var last = PLAN.length - 1;
+    for(var i=0;i<PLAN.length;i++){
+      var p = PLAN[i];
+      var act = actuals[p.id];
+      if(!act) continue;
+      var row = sched.rows[i];
+      var place = p.name.replace(/^出発：/,"").replace(/^ゴール：/,"").replace(/^[SG]:/,"");
+      if(act.arrive && row.actualArrive){
+        var ctxA = rebuildContext(sched, i, "arrive");
+        var mA;
+        if(i === last){
+          var gs = [];
+          if(ctxA.elapsedMin != null) gs.push("所要時間　"+fmtDurationMin(ctxA.elapsedMin));
+          gs.push("到着　"+ctxA.timeStr);
+          if(ctxA.delayMin != null){ var gd = fmtDelta(ctxA.delayMin); if(gd) gs.push("予定との差　"+gd.text); }
+          mA = {icon:"🏆", head:"完歩おめでとう！", tone:"good", sub:"本当におつかれさまでした。", stats:gs};
+        } else {
+          mA = arriveMessage(ctxA, place);
+        }
+        out.push({ t: row.actualArrive.getTime(), time: ctxA.timeStr, kind:(i===last?"goal":"point"),
+          role:"arrive", id:p.id, place:place, icon:mA.icon, head:mA.head, sub:mA.sub, stats:mA.stats||[], tone:mA.tone });
+      }
+      if(act.depart && row.actualDepart){
+        var ctxD = rebuildContext(sched, i, "depart");
+        var mD = (i === 0)
+          ? {icon:"🌙", head:"いってらっしゃい！", tone:"ok", sub:"長い夜のはじまりです。", stats:["出発　"+ctxD.timeStr]}
+          : departMessage(ctxD, place, (PLAN[i+1] ? PLAN[i+1].name : null));
+        out.push({ t: row.actualDepart.getTime(), time: ctxD.timeStr, kind:(i===0?"start":"point"),
+          role:"depart", id:p.id, place:place, icon:mD.icon, head:mD.head, sub:mD.sub, stats:mD.stats||[], tone:mD.tone });
+      }
+    }
+    out.sort(function(a,b){ return a.t - b.t; });
+    return out;
+  }
+
+  function rebuildContext(sched, id, role){
+    var rows = sched.rows, row = rows[id], startRow = rows[0];
+    var startAt = startRow.actualDepart || startRow.plannedDepart;
+    var nowT = (role === "arrive") ? row.actualArrive : row.actualDepart;
+    if(!nowT) nowT = new Date();
+    var elapsedMin = (startAt && startRow.actualDepart) ? (nowT - startAt)/60000 : null;
+    var planned = (role === "arrive") ? row.plannedArrive : row.plannedDepart;
+    var delayMin = planned ? (nowT - planned)/60000 : null;
+    if(delayMin !== null && Math.abs(delayMin) > 180) delayMin = null;
+    var paceDiff = null, actualPace = null;
+    if(role === "arrive" && row.walkActualMin && row.plan.dist > 0){
+      actualPace = row.walkActualMin / row.plan.dist;
+      paceDiff = actualPace - 60/row.plan.speed;
+    }
+    var restKm = 0, restPts = 0;
+    for(var i=1;i<rows.length;i++){
+      if(i > id){ restKm += rows[i].plan.dist || 0; restPts++; }
+    }
+    var goalRow = rows[rows.length-1];
+    return { sched:sched, row:row, elapsedMin:elapsedMin, delayMin:delayMin,
+      paceDiff:paceDiff, actualPace:actualPace, restKm:restKm, restPts:restPts,
+      goalEta: goalRow.actualArrive || goalRow.predictedArrive,
+      isStart:row.plan.type==="start", isGoal:row.plan.type==="goal", timeStr: fmtTime(nowT) };
+  }
+
+  function renderMsgHistory(){
+    var el = document.getElementById("msgHistory");
+    if(!el) return;
+    var list = buildMsgLogFromActuals();
+    if(!list.length){
+      el.innerHTML = '<div class="mhEmpty">まだ記録がありません。各地点で「到着」「出発」を押すと、そのときのメッセージがここに残ります。</div>';
+      return;
+    }
+    var h = "";
+    for(var i=list.length-1;i>=0;i--){
+      var m = list[i];
+      h += '<div class="mhItem">'
+        + '<div class="mhIcon '+esc(m.tone)+'">'+esc(m.icon)+'</div>'
+        + '<div class="mhBody">'
+        + '<div class="mhTop"><span class="mhTime">'+esc(m.time)+'</span>'
+        + '<span class="mhPlace">'+esc(m.place)+' を'+(m.role === "arrive" ? "到着" : "出発")+'</span></div>'
+        + '<div class="mhHead">'+esc(m.head)+'</div>'
+        + (m.stats && m.stats.length ? '<div class="mhStats">'+m.stats.map(esc).join("　/　")+'</div>' : '')
+        + '</div></div>';
+    }
+    h += '<button type="button" class="mhShare" id="mhShareBtn">🖼 画像にしてLINEで送る</button>';
+    el.innerHTML = h;
+    msgLogForImage = list;
+    var sb = document.getElementById("mhShareBtn");
+    if(sb) sb.addEventListener("click", shareMsgHistoryImage);
+  }
+
+  function buildHistoryCanvas(){
+    var W = 900, pad = 34, lineH = 30;
+    var list = (msgLogForImage && msgLogForImage.length) ? msgLogForImage : buildMsgLogFromActuals();
+    var rowsH = list.map(function(m){ return (2 + (m.stats && m.stats.length ? 1 : 0))*lineH + 20; });
+    var headH = 150;
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = Math.max(400, headH + rowsH.reduce(function(a,b){return a+b;},0) + pad*2 + 40);
+    var g = cv.getContext("2d");
+    var grd = g.createLinearGradient(0,0,0,cv.height);
+    grd.addColorStop(0,"#0f2340"); grd.addColorStop(1,"#0a1628");
+    g.fillStyle = grd; g.fillRect(0,0,cv.width,cv.height);
+    g.fillStyle = "#ffffff"; g.font = "bold 40px -apple-system, 'Hiragino Sans', sans-serif";
+    g.fillText(route.title || "Night Walk", pad, pad+44);
+    g.fillStyle = "#9fc0e8"; g.font = "600 22px -apple-system, 'Hiragino Sans', sans-serif";
+    g.fillText((userName ? userName + "　" : "") + (route.date || ""), pad, pad+82);
+    g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(pad, pad+104, W-pad*2, 2);
+
+    var y = headH + 24;
+    var colors = {good:"#3fbf6a", ok:"#4a90d9", warn:"#e0a022"};
+    for(var j=0;j<list.length;j++){
+      var mm = list[j];
+      g.fillStyle = colors[mm.tone] || colors.ok; g.fillRect(pad, y-6, 6, rowsH[j]-10);
+      g.fillStyle = "#ffffff"; g.font = "bold 27px -apple-system, 'Hiragino Sans', sans-serif";
+      g.fillText(mm.time + "　" + mm.place + (mm.role === "arrive" ? " に到着" : " を出発"), pad+22, y+20);
+      g.fillStyle = "#dbe8fa"; g.font = "bold 24px -apple-system, 'Hiragino Sans', sans-serif";
+      g.fillText(mm.icon + " " + mm.head, pad+22, y+20+lineH);
+      if(mm.stats && mm.stats.length){
+        g.fillStyle = "#8fb0d8"; g.font = "600 20px -apple-system, 'Hiragino Sans', sans-serif";
+        g.fillText(mm.stats.join("　/　"), pad+22, y+20+lineH*2);
+      }
+      y += rowsH[j];
+    }
+    g.fillStyle = "#5d7ea8"; g.font = "600 18px -apple-system, 'Hiragino Sans', sans-serif";
+    g.fillText("Night Walker", pad, cv.height - pad);
+    return cv;
+  }
+
+  function shareMsgHistoryImage(){
+    var note = document.getElementById("pdfNote");
+    if(!msgLogForImage.length) return;
+    var cv;
+    try{ cv = buildHistoryCanvas(); }
+    catch(e){ if(note){ note.textContent = "画像を作れませんでした。"; note.style.color = "#c62828"; } return; }
+    cv.toBlob(function(blob){
+      if(!blob){ if(note){ note.textContent = "画像を作れませんでした。"; note.style.color = "#c62828"; } return; }
+      var file = new File([blob], "nightwalk_messages.png", {type:"image/png"});
+      var text = (route.title || "Night Walk") + "　" + (userName ? userName + "　" : "") + "の記録";
+      var payload = {files:[file]};
+      try{ if(navigator.canShare && navigator.canShare({files:[file], text:text})) payload = {files:[file], text:text}; }catch(e){}
+      if(navigator.canShare && navigator.canShare(payload) && navigator.share){
+        navigator.share(payload).catch(function(err){
+          if(err && err.name === "AbortError") return;
+          downloadBlob(blob, "nightwalk_messages.png", note);
+        });
+      } else {
+        downloadBlob(blob, "nightwalk_messages.png", note);
+      }
+    }, "image/png");
+  }
+
+  function renderSummaryTab(){
+    renderCert();
+    renderMsgHistory();
+    var rows = buildSummaryRows();
+    document.getElementById("paceChart").innerHTML = buildPaceChartSvg(rows);
+    document.getElementById("sumTable").innerHTML = summaryTableHtml(rows);
+    var done = rows.filter(function(r){ return r.actualPace; });
+    var note = document.getElementById("chartNote");
+    if(done.length){
+      var avg = done.reduce(function(a,r){ return a+r.actualPace; },0)/done.length;
+      note.textContent = "完了 "+done.length+"区間／全体の平均ペース "+formatPaceMinSec(avg)
+        + "（横軸＝到着時刻、縦軸＝1kmあたりの所要時間。下ほど速い）";
+    } else { note.textContent = ""; }
+  }
+
+  function buildPdfHtml(){
+    var rows = buildSummaryRows();
+    var sched = computeSchedule();
+    var goalRow = sched.rows[sched.rows.length-1];
+    var totalKm = 0, totalWalk = 0;
+    rows.forEach(function(r){ if(r.arriveActual) totalKm += r.dist; if(r.walkMin) totalWalk += r.walkMin; });
+    var doneRows = rows.filter(function(r){ return r.actualPace; });
+    var avgPace = doneRows.length ? doneRows.reduce(function(a,r){return a+r.actualPace;},0)/doneRows.length : null;
+    var css = 'body{font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;margin:24px;color:#1c1f24;}'
+      + 'h1{font-size:19px;color:#1b3a5c;margin:0 0 4px;}.sub{font-size:12px;color:#6b7280;margin-bottom:14px;}'
+      + '.box{border:1px solid #e0e4e8;border-radius:8px;padding:12px;margin-bottom:16px;}'
+      + '.box h2{font-size:13px;color:#1b3a5c;margin:0 0 8px;}'
+      + 'table{border-collapse:collapse;width:100%;font-size:10.5px;}'
+      + 'th{background:#1b3a5c;color:#fff;padding:6px 5px;}td{border-bottom:1px solid #e0e4e8;padding:6px 5px;text-align:center;}'
+      + 'td.nm{text-align:left;font-weight:bold;color:#1b3a5c;}.behind{color:#c62828;font-weight:bold;}.ahead{color:#1e8e3e;font-weight:bold;}.tot{font-size:12px;line-height:1.9;}';
+    var html = '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><style>'+css+'</style></head><body>';
+    html += '<h1>Night Walker 記録（'+esc(route.title || "Night Walk")+'）</h1>';
+    html += '<div class="sub">'+(userName ? esc(userName)+'　／　' : '')+'作成 '+fmtTime(new Date())+'</div>';
+    html += '<div class="box"><h2>総括</h2><div class="tot">';
+    html += '完了区間：'+doneRows.length+' / '+rows.length+'<br>';
+    html += '歩行距離（完了分）：'+totalKm.toFixed(1)+'km<br>';
+    html += '歩行時間の合計：'+fmtDurationMin(totalWalk)+'<br>';
+    if(avgPace) html += '全体の平均ペース：'+formatPaceMinSec(avgPace)+'<br>';
+    if(goalRow.actualArrive){
+      html += 'ゴール到着：'+fmtTime(goalRow.actualArrive);
+      var gp = PLAN[PLAN.length-1];
+      var gd = gp && gp.arriveDate ? fmtDelta((goalRow.actualArrive-gp.arriveDate)/60000) : null;
+      if(gd) html += '（予定 '+fmtTime(gp.arriveDate)+' に対し '+gd.text+'）';
+    }
+    html += '</div></div><div class="box"><h2>区間ごとの平均ペース</h2>'+buildPaceChartSvg(rows, 700, 300)+'</div>';
+    html += '<div class="box"><h2>記録一覧</h2><table>'+summaryTableHtml(rows)+'</table></div><\/body><\/html>';
+    return html;
+  }
+
+  function saveRecord(){
+    var note = document.getElementById("pdfNote");
+    var html = buildPdfHtml();
+    var d = new Date();
+    var stamp = d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+"_"+pad2(d.getHours())+pad2(d.getMinutes());
+    var filename = "NightWalker_記録_"+stamp+".html";
+    var blob = new Blob([html], {type:"text/html;charset=utf-8"});
+    try{
+      var file = new File([blob], filename, {type:"text/html"});
+      if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
+        note.style.color = ""; note.textContent = "保存先を選んでください…";
+        navigator.share({ files:[file], title:"Night Walker 記録" })
+          .then(function(){ note.textContent = "記録を保存しました。"; })
+          .catch(function(err){
+            if(err && err.name === "AbortError"){ note.textContent = ""; return; }
+            downloadBlob(blob, filename, note);
+          });
+        return;
+      }
+    }catch(e){}
+    downloadBlob(blob, filename, note);
+  }
+
+  function downloadBlob(blob, filename, note){
+    try{
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+      note.style.color = "";
+      note.textContent = "記録を保存しました（ファイルアプリの「ダウンロード」に入ります）。";
+    }catch(e){
+      note.style.color = "#c62828";
+      note.textContent = "記録を保存できませんでした。";
+    }
+  }
+
+  function refreshAll(){
+    var sched = computeSchedule();
+    renderSummary(sched);
+    if(activeTab === "overview"){
+      renderOverview(sched);
+      attachInputHandlers(document.getElementById("viewOverview"));
+    } else if(activeTab === "leg"){
+      renderLegSwitcher(sched);
+      renderLegDetail(sched);
+      attachInputHandlers(document.getElementById("legDetail"));
+    } else {
+      renderSummaryTab();
+    }
+  }
+
+  var activeTab = "overview";
+  var tabOverviewBtn = document.getElementById("tabOverviewBtn");
+  var tabLegBtn = document.getElementById("tabLegBtn");
+  var tabSummaryBtn = document.getElementById("tabSummaryBtn");
+  var viewOverview = document.getElementById("viewOverview");
+  var viewLeg = document.getElementById("viewLeg");
+  var viewSummary = document.getElementById("viewSummary");
+
+  function switchTab(name){
+    activeTab = name;
+    tabOverviewBtn.classList.toggle("active", name==="overview");
+    tabLegBtn.classList.toggle("active", name==="leg");
+    tabSummaryBtn.classList.toggle("active", name==="summary");
+    viewOverview.style.display = (name==="overview") ? "" : "none";
+    viewLeg.style.display      = (name==="leg")      ? "" : "none";
+    viewSummary.style.display  = (name==="summary")  ? "" : "none";
+    refreshAll();
+  }
+  tabOverviewBtn.addEventListener("click", function(){ switchTab("overview"); });
+  tabLegBtn.addEventListener("click", function(){ switchTab("leg"); });
+  tabSummaryBtn.addEventListener("click", function(){ switchTab("summary"); });
+  document.getElementById("pdfBtn").addEventListener("click", saveRecord);
+  document.getElementById("prevLegBtn").addEventListener("click", function(){
+    if(currentLegIndex>1){ currentLegIndex--; refreshAll(); }
+  });
+  document.getElementById("nextLegBtn").addEventListener("click", function(){
+    if(currentLegIndex<PLAN.length-1){ currentLegIndex++; refreshAll(); }
+  });
+  document.getElementById("planNormalBtn").addEventListener("click", function(){ switchPlan("normal"); });
+  document.getElementById("planFastBtn").addEventListener("click", function(){ switchPlan("fast"); });
+
+  function weatherCodeText(code){
+    if(code===undefined||code===null) return "";
+    var m = {
+      0:"快晴", 1:"晴れ", 2:"薄曇り", 3:"曇り", 45:"霧", 48:"霧(霧氷)",
+      51:"霧雨(弱)", 53:"霧雨", 55:"霧雨(強)", 56:"着氷性霧雨", 57:"着氷性霧雨(強)",
+      61:"小雨", 63:"雨", 65:"大雨", 66:"着氷性の雨", 67:"着氷性の雨(強)",
+      71:"小雪", 73:"雪", 75:"大雪", 77:"霧雪",
+      80:"にわか雨(弱)", 81:"にわか雨", 82:"激しいにわか雨",
+      85:"にわか雪", 86:"強いにわか雪", 95:"雷雨", 96:"雷雨(ひょう)", 99:"雷雨(激しいひょう)"
+    };
+    return m[code] || "";
+  }
+  function weatherCodeIcon(code){
+    if(code===undefined||code===null) return "🌡";
+    if(code===0||code===1) return "🌙";
+    if(code===2||code===3) return "☁️";
+    if(code===45||code===48) return "🌫";
+    if(code>=51&&code<=67) return "🌧";
+    if(code>=71&&code<=77) return "🌨";
+    if(code>=80&&code<=82) return "🌧";
+    if(code>=85&&code<=86) return "🌨";
+    if(code>=95) return "⛈";
+    return "🌡";
+  }
+
+  var currentWeather = null;
+  function showWeatherError(msg){
+    var el = document.getElementById("weatherBar");
+    if(!el) return;
+    el.textContent = msg; el.classList.add("err");
+  }
+  function weatherSummaryText(){
+    if(!currentWeather) return "";
+    var t = weatherCodeText(currentWeather.code);
+    return (t ? t+"／" : "") + currentWeather.temp + "℃／湿度" + currentWeather.humidity + "%";
+  }
+  var weatherRetryCount = 0;
+  function loadWeather(){
+    var el = document.getElementById("weatherBar");
+    if(!el) return;
+    var pos = latestPosition();
+    if(!pos){
+      weatherRetryCount++;
+      showWeatherError(weatherRetryCount >= 4
+        ? "現在地を取得できません。設定＞プライバシーとセキュリティ＞位置情報サービスの許可をご確認ください。"
+        : "現在地を取得しています…");
+      setTimeout(function(){ if(!currentWeather) loadWeather(); }, 5000);
+      return;
+    }
+    weatherRetryCount = 0;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude="+pos.lat+"&longitude="+pos.lng
+      + "&current=temperature_2m,relative_humidity_2m,weather_code";
+    fetch(url).then(function(res){
+      if(!res.ok) throw new Error("weather fetch failed");
+      return res.json();
+    }).then(function(data){
+      var cur = data && data.current;
+      if(!cur || cur.temperature_2m === undefined) throw new Error("no data");
+      currentWeather = {
+        temp: Math.round(cur.temperature_2m*10)/10,
+        humidity: Math.round(cur.relative_humidity_2m),
+        code: cur.weather_code, at: Date.now()
+      };
+      var t = weatherCodeText(currentWeather.code);
+      el.textContent = weatherCodeIcon(currentWeather.code) + " " + (t ? t + " " : "")
+        + currentWeather.temp + "℃ ／ 湿度 " + currentWeather.humidity + "%";
+      el.classList.remove("err");
+    }).catch(function(){
+      showWeatherError("気温・湿度を取得できませんでした（電波状況をご確認ください）");
+    });
+  }
+  document.getElementById("weatherBar").addEventListener("click", function(){
+    if(isIOS()){ window.location.href = "weather://"; }
+    else {
+      var pos = latestPosition();
+      window.open(pos
+        ? "https://www.google.com/search?q=" + encodeURIComponent("天気 " + pos.lat.toFixed(3) + "," + pos.lng.toFixed(3))
+        : "https://www.google.com/search?q=" + encodeURIComponent("現在地の天気"), "_blank");
+    }
+  });
+
+  // 一括リセット（見守り側へも同期）
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    document.getElementById("confirmOverlay").classList.add("show");
+  });
+  document.getElementById("modalCancelBtn").addEventListener("click", function(){
+    document.getElementById("confirmOverlay").classList.remove("show");
+  });
+  document.getElementById("modalConfirmBtn").addEventListener("click", function(){
+    actuals = {};
+    saveActuals(actuals);
+    document.getElementById("confirmOverlay").classList.remove("show");
+    refreshAll();
+    syncToWatcher("reset", null);
+  });
+
+  document.getElementById("lineManualSendBtn").addEventListener("click", function(){
+    var inp = document.getElementById("lineManualInput");
+    var text = inp.value.trim();
+    if(!text) return;
+    sendLineMessage((userName ? userName+"さん：" : "") + text);
+    inp.value = "";
+  });
+
+  function updateUserNameNote(){
+    var note = document.getElementById("userNameNote");
+    if(!note) return;
+    note.textContent = userName
+      ? "現在の設定：" + userName + "さん（LINE通知に表示されます）"
+      : "未設定です。お名前を入れて「保存」を押すと、LINE通知に名前が入ります。";
+  }
+  document.getElementById("userNameSaveBtn").addEventListener("click", function(){
+    userName = document.getElementById("userNameInput").value.trim();
+    saveUserName(userName);
+    updateUserNameNote();
+  });
+
+  function currentPlaceLabel(){
+    var sched = computeSchedule();
+    if(sched.lastActualIdx < 0) return "出発前";
+    var r = sched.rows[sched.lastActualIdx];
+    var nm = r.plan.name.replace(/^出発：/,"").replace(/^ゴール：/,"");
+    if(r.plan.type === "start") return nm + " を出発";
+    if(r.actualDepart) return nm + " を出発";
+    if(r.actualArrive) return nm + " に到着";
+    return nm;
+  }
+  document.getElementById("callParentBtn").addEventListener("click", function(){
+    if(!parentTel){ alertBar("親の電話番号が未設定です。下の設定欄で登録してください。"); return; }
+    window.location.href = "tel:" + parentTel;
+  });
+  function alertBar(msg){
+    var el = document.getElementById("watchStatus");
+    if(el){ el.textContent = msg; el.style.color = "#c62828"; }
+  }
+
+  function photoCaption(){
+    var now = new Date();
+    return pad2(now.getHours())+":"+pad2(now.getMinutes()) + " " + (userName ? userName+"さん" : "") + "／" + currentPlaceLabel();
+  }
+  function setPhotoStatus(msg, isErr){
+    var el = document.getElementById("photoStatus");
+    if(!el) return;
+    el.textContent = msg || "";
+    el.style.display = msg ? "block" : "none";
+    el.className = "photoStatus" + (isErr ? " err" : "");
+  }
+  function clearPhotoPanel(){
+    var el = document.getElementById("photoFallback");
+    if(el){ el.style.display = "none"; el.innerHTML = ""; }
+  }
+  document.getElementById("photoSendBtn").addEventListener("click", function(){
+    setPhotoStatus(""); clearPhotoPanel();
+    document.getElementById("photoInput").click();
+  });
+  document.getElementById("photoInput").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    this.value = "";
+    if(!file) return;
+    showPhotoPanel(file, photoCaption());
+  });
+  function showPhotoPanel(file, caption){
+    var box = document.getElementById("photoFallback");
+    if(!box) return;
+    var url = URL.createObjectURL(file);
+    var canShareFile = false;
+    try{ canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+    box.innerHTML =
+      '<img src="'+url+'" alt="撮影した写真">'
+      + '<div class="cap">'+caption+'</div>'
+      + (canShareFile ? '<button type="button" class="fbBtn fbMain" id="photoShareBtn">📤 LINEなどに送る</button>' : '')
+      + '<div class="fbRow">'
+      + '  <a class="fbBtn" id="photoSaveBtn" href="'+url+'" download="nightwalk.jpg">写真を保存</a>'
+      + '  <button type="button" class="fbBtn" id="photoCopyBtn">文面をコピー</button>'
+      + '</div>'
+      + '<div class="fbNote">'
+      + (canShareFile ? '「LINEなどに送る」を押すと共有画面が開きます。そこからLINEを選んでください。<br>' : '')
+      + '共有画面が出ないときは、「写真を保存」と「文面をコピー」を使って、LINEアプリから送ってください。</div>';
+    box.style.display = "block";
+    setPhotoStatus("写真が撮れました。下のボタンから送ってください。", false);
+    var shareBtn = document.getElementById("photoShareBtn");
+    if(shareBtn){
+      shareBtn.addEventListener("click", function(){
+        var payload = { files:[file] };
+        try{ if(navigator.canShare && navigator.canShare({ files:[file], text: caption })) payload = { files:[file], text: caption }; }catch(e){}
+        try{
+          var pr = navigator.share(payload);
+          if(pr && pr.then){
+            pr.then(function(){ setPhotoStatus("送信しました。", false); })
+              .catch(function(err){
+                if(err && err.name === "AbortError"){ setPhotoStatus("", false); return; }
+                setPhotoStatus("共有できませんでした。「写真を保存」してLINEから送ってください。", true);
+              });
+          }
+        }catch(e){ setPhotoStatus("共有できませんでした。「写真を保存」してLINEから送ってください。", true); }
+      });
+    }
+    var copyBtn = document.getElementById("photoCopyBtn");
+    if(copyBtn){
+      copyBtn.addEventListener("click", function(){
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(caption).then(function(){
+            copyBtn.textContent = "コピーしました";
+            setTimeout(function(){ copyBtn.textContent = "文面をコピー"; }, 2000);
+          }).catch(function(){ setPhotoStatus("コピーできませんでした。上の文面を長押しして選択してください。", true); });
+        } else { setPhotoStatus("上の文面を長押しして選択・コピーしてください。", true); }
+      });
+    }
+  }
+
+  document.getElementById("watchSaveBtn").addEventListener("click", function(){
+    pairCode = document.getElementById("pairCodeInput").value.trim().toUpperCase();
+    document.getElementById("pairCodeInput").value = pairCode;
+    try{ localStorage.setItem(PAIR_KEY, pairCode); }catch(e){}
+    if(!watchUrl) setWatchStatus("このアプリに送信先が設定されていません（配布時のURL設定もれ）。管理者にご連絡ください。", true);
+    else if(!pairCode) setWatchStatus("ペアコードを入力してください。", true);
+    else if(pairCode.length < 6) setWatchStatus("ペアコードは6文字以上にしてください。", true);
+    else setWatchStatus("保存しました。「今すぐ送信してテスト」で確認できます。", false);
+  });
+  document.getElementById("pairGenBtn").addEventListener("click", function(){
+    pairCode = generatePairCode();
+    document.getElementById("pairCodeInput").value = pairCode;
+    try{ localStorage.setItem(PAIR_KEY, pairCode); }catch(e){}
+    setWatchStatus("ペアコード "+pairCode+" を作りました。「コードを送る」で保護者に伝えてください。", false);
+  });
+  document.getElementById("pairShareBtn").addEventListener("click", function(){
+    if(!pairCode){ setWatchStatus("先にペアコードを作ってください。", true); return; }
+    sendLineMessage("【NW watcher 設定用】\nペアコード： " + pairCode + "\n\nNW watcher の設定画面に、このペアコードを入力してください。");
+  });
+  document.getElementById("watchTestBtn").addEventListener("click", function(){
+    if(!watchUrl){ setWatchStatus("このアプリに送信先が設定されていません。", true); return; }
+    if(!pairCode){ setWatchStatus("先にペアコードを作って保存してください。", true); return; }
+    setWatchStatus("送信中…", false);
+    syncToWatcher("ping", null);
+  });
+
+  setInterval(function(){ if(watchUrl && pairCode) syncToWatcher("ping", null); }, 5*60*1000);
+
+  function updateParentTelNote(){
+    var note = document.getElementById("parentTelNote");
+    if(!note) return;
+    note.style.color = "";
+    note.textContent = parentTel
+      ? "現在の設定：" + parentTel
+      : "未設定です。番号を入れて「保存」を押すと、上の「📞 親に電話」が使えます。";
+  }
+  document.getElementById("parentTelSaveBtn").addEventListener("click", function(){
+    parentTel = document.getElementById("parentTelInput").value.trim();
+    try{ localStorage.setItem(PARENT_TEL_KEY, parentTel); }catch(e){}
+    updateParentTelNote();
+  });
+
+  document.getElementById("wakeOffBtn").addEventListener("click", function(){ setWakePref(false); });
+  document.getElementById("wakeOnBtn").addEventListener("click", function(){ setWakePref(true); });
+
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible"){
+      if(watchUrl && pairCode) syncToWatcher("ping", null);
+      loadWeather();
+      startPositionTracking();
+      if(wakePref) requestWakeLock();
+    }
+  });
+
+  document.getElementById("userNameInput").value = userName;
+  document.getElementById("pairCodeInput").value = pairCode;
+  document.getElementById("parentTelInput").value = parentTel;
+  updateParentTelNote();
+  updateUserNameNote();
+  updateWakeUI();
+  if(wakePref) applyWakePref();
+  applyRouteTitle();
+  updatePlanSwitcherUI();
+  refreshAll();
+  loadWeather();
+  setInterval(loadWeather, 10*60*1000);
+  startPositionTracking();
+
+  // ---------- 到着・出発時のメッセージ ----------
+  var msgTimer = null, msgOnClose = null;
+  function milestoneContext(role, id){
+    var sched = computeSchedule(), rows = sched.rows, row = rows[id], startRow = rows[0], goalRow = rows[rows.length-1];
+    var startAt = startRow.actualDepart || startRow.plannedDepart;
+    var nowT = (role === "arrive") ? row.actualArrive : row.actualDepart;
+    if(!nowT) nowT = new Date();
+    var elapsedMin = startAt ? (nowT - startAt)/60000 : null;
+    var planned = (role === "arrive") ? row.plannedArrive : row.plannedDepart;
+    var delayMin = planned ? (nowT - planned)/60000 : null;
+    var paceDiff = null, actualPace = null, plannedPace = null;
+    if(role === "arrive" && row.walkActualMin && row.plan.dist > 0){
+      actualPace = row.walkActualMin / row.plan.dist;
+      plannedPace = 60 / row.plan.speed;
+      paceDiff = actualPace - plannedPace;
+    }
+    var restKm = 0, restPts = 0;
+    for(var i=1;i<rows.length;i++){
+      if(!rows[i].actualArrive){ restKm += rows[i].plan.dist || 0; restPts++; }
+    }
+    var goalEta = goalRow.actualArrive || goalRow.predictedArrive;
+    return {
+      sched: sched, row: row, elapsedMin: elapsedMin, delayMin: delayMin,
+      paceDiff: paceDiff, actualPace: actualPace, plannedPace: plannedPace,
+      restKm: restKm, restPts: restPts, goalEta: goalEta,
+      isStart: row.plan.type === "start", isGoal: row.plan.type === "goal", timeStr: fmtTime(nowT)
+    };
+  }
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function arriveMessage(ctx, name){
+    var d = ctx.delayMin, pd = ctx.paceDiff, head, sub, tone, icon;
+    if(pd !== null && pd <= -1.0){
+      tone = "good"; icon = "🔥"; head = pick(["ナイスペース！", "速い！素晴らしい！", "絶好調です！"]);
+      sub = "予定より速いペースで歩けています。";
+    } else if(pd !== null && pd >= 1.5){
+      tone = "warn"; icon = "💪"; head = pick(["よく歩ききりました", "お疲れさま、ここまで来ました", "一歩ずつ、確実に"]);
+      sub = "ペースは少しゆっくりでも大丈夫。無理せず休憩をとりましょう。";
+    } else if(d !== null && d <= -5){
+      tone = "good"; icon = "⭐️"; head = pick(["予定より早い到着！", "先行しています！", "上出来です！"]);
+      sub = "貯金ができました。休憩をしっかり取りましょう。";
+    } else if(d !== null && d >= 20){
+      tone = "warn"; icon = "🌙"; head = pick(["到着おつかれさま", "ここまでよく頑張りました", "無理は禁物です"]);
+      sub = "予定より遅れていますが、目標は完歩です。ゆっくり休みましょう。";
+    } else {
+      tone = "ok"; icon = "👏"; head = pick(["到着おめでとう！", "ぴったり到着！", "順調です！"]);
+      sub = "計画どおりに進んでいます。この調子で。";
+    }
+    var lines = [];
+    if(ctx.elapsedMin != null) lines.push("経過時間　" + fmtDurationMin(ctx.elapsedMin));
+    if(d != null){ var dd = fmtDelta(d); if(dd) lines.push("予定との差　" + dd.text); }
+    if(ctx.actualPace) lines.push("平均ペース　" + formatPaceMinSec(ctx.actualPace));
+    if(ctx.restPts > 0) lines.push("残り　" + ctx.restKm.toFixed(1) + "km（" + ctx.restPts + "地点）");
+    return { tone:tone, icon:icon, head:head, sub:sub, stats:lines };
+  }
+
+  function departMessage(ctx, name, nextName){
+    var d = ctx.delayMin, head, sub, tone, icon;
+    if(d !== null && d <= -5){
+      tone = "good"; icon = "🚀"; head = pick(["いってらっしゃい！", "その調子！", "快調です！"]);
+      sub = "予定より早く出発。焦らず今のペースを保ちましょう。";
+    } else if(d !== null && d >= 20){
+      tone = "warn"; icon = "🌟"; head = pick(["ここからです！", "焦らず、一歩ずつ", "まだまだいけます"]);
+      sub = "遅れは気にせず、自分のペースで。完歩がいちばんの目標です。";
+    } else {
+      tone = "ok"; icon = "🚶"; head = pick(["いってらっしゃい！", "次の地点へ！", "がんばって！"]);
+      sub = "予定どおりのペースです。無理なく進みましょう。";
+    }
+    var lines = [];
+    if(nextName) lines.push("次は　" + nextName);
+    if(ctx.row && PLAN[ctx.row.plan.id+1] && PLAN[ctx.row.plan.id+1].dist){
+      lines.push("距離　" + PLAN[ctx.row.plan.id+1].dist.toFixed(1) + "km");
+    }
+    if(ctx.goalEta) lines.push("ゴール予想　" + fmtTime(ctx.goalEta));
+    return { tone:tone, icon:icon, head:head, sub:sub, stats:lines };
+  }
+
+  function sparkles(n, tone){
+    var marks = (tone === "warn") ? ["✨","🌙","⭐️"] : ["✨","⭐️","🌟","💫"];
+    var h = "";
+    for(var i=0;i<n;i++){
+      h += '<div class="msgSpark" style="left:'+(Math.random()*100).toFixed(1)+'%;bottom:'+(Math.random()*35).toFixed(1)+'%;'
+        + 'font-size:'+(13+Math.random()*16).toFixed(0)+'px;animation-duration:'+(1.9+Math.random()*1.7).toFixed(2)+'s;'
+        + 'animation-delay:'+(Math.random()*1.5).toFixed(2)+'s;">'+marks[i%marks.length]+'</div>';
+    }
+    return h;
+  }
+
+  function showToast(m, onClose){
+    var el = document.getElementById("msgToast");
+    if(!el){ if(onClose) onClose(); return; }
+    msgOnClose = onClose || null;
+    var statsHtml = (m.stats && m.stats.length) ? '<div class="msgStats">' + m.stats.map(esc).join("<br>") + '</div>' : '';
+    el.innerHTML = '<div class="msgCard '+m.tone+'">' + sparkles(16, m.tone)
+      + '<div class="msgInner"><div class="msgIcon">'+m.icon+'</div>'
+      + '<div class="msgHead">'+esc(m.head)+'</div><div class="msgSub">'+esc(m.sub)+'</div>'
+      + statsHtml
+      + '<button type="button" class="msgClose" id="msgCloseBtn">OK（LINEで知らせる）</button>'
+      + '<button type="button" class="msgImg" id="msgImgBtn">🖼 この画面を画像で送る</button>'
+      + '</div></div>';
+    el.className = "msgToast show";
+    if(msgTimer){ clearTimeout(msgTimer); msgTimer = null; }
+    document.getElementById("msgCloseBtn").addEventListener("click", function(){ hideToast(true); });
+    document.getElementById("msgImgBtn").addEventListener("click", function(){ shareOneMessageImage(m); });
+    playMsgSound(m.tone);
+    if(navigator.vibrate){ try{ navigator.vibrate(m.tone==="warn" ? [90,70,90] : [60,50,120]); }catch(e){} }
+  }
+  function hideToast(runNext){
+    var el = document.getElementById("msgToast");
+    if(el) el.className = "msgToast";
+    if(msgTimer){ clearTimeout(msgTimer); msgTimer = null; }
+    var cb = msgOnClose; msgOnClose = null;
+    if(runNext && cb) setTimeout(cb, 250);
+  }
+
+  function playMsgSound(tone){
+    primeAudio(); if(!audioCtx) return;
+    try{ if(audioCtx.state === "suspended") audioCtx.resume(); }catch(e){}
+    var t = audioCtx.currentTime + 0.05;
+    if(tone === "good"){ beep(784, t, 0.14, 0.22); beep(988, t+0.14, 0.14, 0.22); beep(1319, t+0.28, 0.32, 0.24); }
+    else if(tone === "warn"){ beep(523, t, 0.22, 0.20); beep(659, t+0.22, 0.36, 0.18); }
+    else { beep(659, t, 0.14, 0.20); beep(880, t+0.14, 0.30, 0.22); }
+  }
+
+  function starField(n){
+    var h = '<div class="celStarBg">';
+    for(var i=0;i<n;i++){
+      var sz = (Math.random()*2.2+1).toFixed(1);
+      h += '<i style="left:'+(Math.random()*100).toFixed(1)+'%;top:'+(Math.random()*70).toFixed(1)+'%;width:'+sz+'px;height:'+sz+'px;animation-delay:'+(Math.random()*2.4).toFixed(2)+'s"></i>';
+    }
+    return h + '</div>';
+  }
+  function confettiPieces(n){
+    var cols = ["#ffd166","#ef476f","#06d6a0","#4a90d9","#f78c6b","#c77dff","#ffffff"];
+    var h = "";
+    for(var i=0;i<n;i++){
+      h += '<div class="confetti" style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+cols[i%cols.length]+';animation-duration:'+(2.4+Math.random()*2.2).toFixed(2)+'s;animation-delay:'+(Math.random()*1.6).toFixed(2)+'s;border-radius:'+(Math.random()<.4?"50%":"2px")+';"></div>';
+    }
+    return h;
+  }
+  function startArtSvg(){
+    return '<svg class="celArt" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
+      + '<circle cx="150" cy="48" r="26" fill="#faf0d2"/><circle cx="136" cy="40" r="27" fill="#132a52"/>'
+      + '<circle class="glowRing" cx="100" cy="150" r="18" fill="none" stroke="#7ab8ff" stroke-width="2.5"/>'
+      + '<g class="walkAnim" fill="#ffffff"><circle cx="100" cy="88" r="13"/><path d="M88 104 L112 104 L118 146 L82 146 Z"/>'
+      + '<rect x="76" y="106" width="9" height="30" rx="4.5" transform="rotate(18 80 106)"/>'
+      + '<rect x="115" y="106" width="9" height="30" rx="4.5" transform="rotate(-18 120 106)"/>'
+      + '<rect x="86" y="144" width="10" height="34" rx="5" transform="rotate(12 91 144)"/>'
+      + '<rect x="104" y="144" width="10" height="34" rx="5" transform="rotate(-12 109 144)"/></g></svg>';
+  }
+  function goalArtSvg(){
+    return '<svg class="celArt" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
+      + '<defs><linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe27a"/><stop offset="100%" stop-color="#e0a416"/></linearGradient></defs>'
+      + '<circle cx="100" cy="96" r="62" fill="#ffb703" opacity=".14"/>'
+      + '<circle class="glowRing" cx="100" cy="96" r="18" fill="none" stroke="#ffd166" stroke-width="3"/>'
+      + '<path d="M66 48 h68 v26 a34 34 0 0 1-68 0 z" fill="url(#gGold)"/>'
+      + '<path d="M66 52 h-14 a16 16 0 0 0 16 22 z" fill="url(#gGold)"/>'
+      + '<path d="M134 52 h14 a16 16 0 0 1-16 22 z" fill="url(#gGold)"/>'
+      + '<rect x="92" y="104" width="16" height="26" fill="url(#gGold)"/>'
+      + '<rect x="74" y="130" width="52" height="13" rx="4" fill="url(#gGold)"/>'
+      + '<g class="walkAnim"><text x="100" y="176" font-size="30" text-anchor="middle">🎉</text></g></svg>';
+  }
+
+  // ゴール演出の距離を実際の合計距離から動的生成（58kmハードコードを解消）
+  function showCelebration(kind, ctx, onClose){
+    var el = document.getElementById("celebrate");
+    if(!el) return;
+    var isGoal = (kind === "goal");
+    var title = isGoal ? "完歩おめでとう！" : "いってらっしゃい！";
+    var sub, stat = "";
+    if(isGoal){
+      var done = 0;
+      for(var i=1;i<ctx.sched.rows.length;i++) done += ctx.sched.rows[i].plan.dist || 0;
+      sub = done.toFixed(1) + "kmを歩ききりました。<br>本当におつかれさまでした。";
+      var lines = [];
+      if(ctx.elapsedMin != null) lines.push("所要時間　" + fmtDurationMin(ctx.elapsedMin));
+      lines.push("到着　" + ctx.timeStr);
+      if(ctx.delayMin != null){ var dd = fmtDelta(ctx.delayMin); if(dd) lines.push("予定との差　" + dd.text); }
+      lines.push("歩行距離　" + done.toFixed(1) + "km");
+      stat = '<div class="celStat">' + lines.join("<br>") + '</div>';
+    } else {
+      sub = "長い夜のはじまりです。<br>気をつけて、いってらっしゃい。";
+      var l2 = ["出発　" + ctx.timeStr];
+      var totalKm = 0;
+      for(var j=1;j<PLAN.length;j++) totalKm += PLAN[j].dist || 0;
+      l2.push("全行程　" + totalKm.toFixed(1) + "km");
+      l2.push("ゴール予定　" + fmtTime(PLAN[PLAN.length-1].arriveDate));
+      stat = '<div class="celStat">' + l2.join("<br>") + '</div>';
+    }
+    el.innerHTML = starField(40) + (isGoal ? confettiPieces(70) : "")
+      + '<div class="celInner">' + (isGoal ? goalArtSvg() : startArtSvg())
+      + '<div class="celTitle">' + title + '</div><div class="celSub">' + sub + '</div>' + stat
+      + '<button type="button" class="celBtn" id="celCloseBtn">OK（LINEで知らせる）</button></div>';
+    el.className = "celebrate show";
+    document.getElementById("celCloseBtn").addEventListener("click", function(){
+      el.className = "celebrate";
+      if(isGoal) switchTab("summary");
+      if(onClose) setTimeout(onClose, 250);
+    });
+    playFanfare(isGoal);
+    if(navigator.vibrate){ try{ navigator.vibrate(isGoal ? [90,60,90,60,220] : [70,50,70]); }catch(e){} }
+  }
+
+  function playFanfare(isGoal){
+    primeAudio(); if(!audioCtx) return;
+    try{ if(audioCtx.state === "suspended") audioCtx.resume(); }catch(e){}
+    var t = audioCtx.currentTime + 0.06;
+    var notes = isGoal ? [523,659,784,1047,784,1047,1319] : [523,659,784,1047];
+    var dur = isGoal ? 0.20 : 0.16;
+    for(var i=0;i<notes.length;i++) beep(notes[i], t + i*dur, dur*1.5, 0.22);
+    if(isGoal){ beep(1568, t + notes.length*dur + 0.05, 0.75, 0.26); beep(1047, t + notes.length*dur + 0.05, 0.75, 0.18); }
+  }
+
+  function showMilestone(role, id, name, onClose){
+    var ctx = milestoneContext(role, id);
+    if(ctx.isStart && role === "depart"){ showCelebration("start", ctx, onClose); return; }
+    if(ctx.isGoal && role === "arrive"){ showCelebration("goal", ctx, onClose); return; }
+    var m = (role === "arrive")
+      ? arriveMessage(ctx, name)
+      : departMessage(ctx, name, (PLAN[id+1] ? PLAN[id+1].name : null));
+    showToast(m, onClose);
+  }
+
+  // ---------- 行程設定 ----------
+  var reDraft = null, rePlanTab = 0;
+  function pad2s(n){ return (n<10?"0":"")+n; }
+  function paceToStr(minPerKm){
+    if(!isFinite(minPerKm) || minPerKm<=0) return "";
+    var sec = Math.round(minPerKm*60);
+    return Math.floor(sec/60) + ":" + pad2s(sec%60);
+  }
+  function strToPace(str){
+    var m = String(str||"").match(/^(\d+)[:：'分]?\s*(\d{1,2})?/);
+    if(!m) return null;
+    var mi = parseInt(m[1],10), se = m[2] ? parseInt(m[2],10) : 0;
+    return isNaN(mi) ? null : mi + se/60;
+  }
+  function addMinToTime(hhmm, addMin){
+    var pp = String(hhmm||"").split(":");
+    var h = parseInt(pp[0],10), m = parseInt(pp[1],10);
+    if(isNaN(h)||isNaN(m)) return hhmm;
+    var t = ((h*60 + m + Math.round(addMin)) % 1440 + 1440) % 1440;
+    return pad2s(Math.floor(t/60)) + ":" + pad2s(t%60);
+  }
+  function diffMinTime(fromHHMM, toHHMM){
+    var a = String(fromHHMM||"").split(":"), b = String(toHHMM||"").split(":");
+    var t1 = parseInt(a[0],10)*60 + parseInt(a[1],10), t2 = parseInt(b[0],10)*60 + parseInt(b[1],10);
+    if(isNaN(t1)||isNaN(t2)) return null;
+    var d = t2 - t1;
+    return (d <= 0) ? d + 1440 : d;
+  }
+  function legDepartTimes(plan){
+    var out = [], cur = plan.start;
+    for(var i=0;i<plan.legs.length;i++){
+      out.push(cur);
+      cur = addMinToTime(plan.legs[i].arrive, Number(plan.legs[i].rest)||0);
+    }
+    return out;
+  }
+  function openRouteEditor(){
+    reDraft = JSON.parse(JSON.stringify(route)); rePlanTab = 0;
+    renderRouteEditor();
+    document.getElementById("routeEditor").style.display = "flex";
+  }
+  function closeRouteEditor(){
+    document.getElementById("routeEditor").style.display = "none"; reDraft = null;
+  }
+  function esc(v){
+    return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  function renderRouteEditor(){
+    var d = reDraft, h = "";
+    h += '<div class="reWarn">区間数を変えると、入力済みの実際の時刻が合わなくなることがあります。本番前に設定を済ませてください。</div>';
+    h += '<div class="reCard"><h3>基本情報</h3>'
+      + '<div class="reFld" style="margin-bottom:9px"><span>タイトル</span><input class="reInput" id="reTitle" type="text" value="'+esc(d.title)+'"></div>'
+      + '<div class="reFld" style="margin-bottom:9px"><span>日付</span><input class="reInput" id="reDate" type="date" value="'+esc(d.date)+'"></div>'
+      + '<div class="reGrid">'
+      + '<div class="reFld"><span>計画1の名前</span><input class="reInput" id="rePlan0" type="text" value="'+esc(d.plans[0].name)+'"></div>'
+      + '<div class="reFld"><span>計画2の名前</span><input class="reInput" id="rePlan1" type="text" value="'+esc(d.plans[1].name)+'"></div>'
+      + '</div></div>';
+
+    h += '<div class="reCard"><h3>地点（'+d.points.length+'か所／区間'+(d.points.length-1)+'）</h3>';
+    for(var i=0;i<d.points.length;i++){
+      var pt = d.points[i];
+      var badge = i===0 ? "S" : (i===d.points.length-1 ? "G" : String(i));
+      h += '<div class="rePt"><div class="rePtTop"><span class="rePtNo">'+badge+'</span>'
+        + '<input class="reInput" data-pt="'+i+'" data-f="name" type="text" value="'+esc(pt.name)+'">'
+        + (d.points.length>2 ? '<button type="button" class="reDel" data-delpt="'+i+'">×</button>' : '')
+        + '</div><div class="reGrid">'
+        + '<div class="reFld"><span>緯度</span><input class="reInput" data-pt="'+i+'" data-f="lat" type="text" inputmode="decimal" value="'+pt.lat+'"></div>'
+        + '<div class="reFld"><span>経度</span><input class="reInput" data-pt="'+i+'" data-f="lng" type="text" inputmode="decimal" value="'+pt.lng+'"></div>'
+        + '</div></div>';
+    }
+    h += '<button type="button" class="reAdd" id="reAddPt">＋ 地点を追加（末尾）</button>'
+      + '<div class="reNote">緯度・経度はGoogleマップで地点を長押しすると調べられます。距離の自動計算に使います。</div></div>';
+
+    h += '<div class="reCard"><h3>区間の時刻とペース</h3><div class="reTabs">'
+      + '<button type="button" data-ptab="0" class="'+(rePlanTab===0?"active":"")+'">'+esc(d.plans[0].name)+'</button>'
+      + '<button type="button" data-ptab="1" class="'+(rePlanTab===1?"active":"")+'">'+esc(d.plans[1].name)+'</button></div>';
+    var plan = d.plans[rePlanTab];
+    h += '<div class="reFld" style="margin-bottom:11px"><span>出発時刻</span><input class="reInput" id="reStart" type="time" value="'+esc(plan.start)+'"></div>';
+    var deps = legDepartTimes(plan);
+    for(var j=0;j<plan.legs.length;j++){
+      var leg = plan.legs[j], dist = Number(d.dist[j])||0;
+      var walk = diffMinTime(deps[j], leg.arrive);
+      var pace = (walk && dist>0) ? walk/dist : null;
+      var isLast = (j === plan.legs.length-1);
+      h += '<div class="reLeg"><div class="reLegHead"><span class="no">区間'+(j+1)+'</span>'
+        + '<span class="t">'+esc(d.points[j]?d.points[j].name:"")+'<br>→ '+esc(d.points[j+1]?d.points[j+1].name:"")+'</span></div>'
+        + '<div class="reDistRow"><div class="reFld"><span>距離 km</span><input class="reInput" data-leg="'+j+'" data-f="dist" type="text" inputmode="decimal" value="'+dist+'"></div>'
+        + '<button type="button" class="reAutoBtn" data-autodist="'+j+'">自動計算</button></div>'
+        + '<div class="reGrid">'
+        + '<div class="reFld"><span>出発（自動）</span><input class="reInput" type="time" value="'+esc(deps[j])+'" disabled></div>'
+        + '<div class="reFld"><span>到着</span><input class="reInput" data-leg="'+j+'" data-f="arrive" type="time" value="'+esc(leg.arrive)+'"></div>'
+        + '<div class="reFld"><span>ペース 分:秒/km</span><input class="reInput" data-leg="'+j+'" data-f="pace" type="text" inputmode="numeric" value="'+paceToStr(pace)+'"></div>'
+        + '<div class="reFld"><span>'+(isLast?"休憩（なし）":"休憩 分")+'</span>'
+        + (isLast ? '<input class="reInput" type="text" value="—" disabled>'
+                  : '<input class="reInput" data-leg="'+j+'" data-f="rest" type="text" inputmode="numeric" value="'+(Number(leg.rest)||0)+'">')
+        + '</div></div><div class="reNote">歩行 '+(walk!=null?fmtDurationMin(walk):"—")+'</div></div>';
+    }
+    var totKm = 0, totWalk = 0, totRest = 0;
+    for(var k=0;k<plan.legs.length;k++){
+      totKm += Number(d.dist[k])||0;
+      var w = diffMinTime(deps[k], plan.legs[k].arrive);
+      if(w) totWalk += w;
+      totRest += (k===plan.legs.length-1) ? 0 : (Number(plan.legs[k].rest)||0);
+    }
+    h += '<div class="reNote"><b>合計</b>　距離 '+totKm.toFixed(1)+'km ／ 歩行 '+fmtDurationMin(totWalk)
+      + ' ／ 休憩 '+fmtDurationMin(totRest) + ' ／ 到着 '+esc(plan.legs.length?plan.legs[plan.legs.length-1].arrive:"—")+'</div></div>';
+    h += '<button type="button" class="reAdd" id="reResetBtn" style="border-color:#f0c4c4;color:#c62828;background:#fdf6f6;">初期値（今回の行程）に戻す</button>';
+    document.getElementById("reBody").innerHTML = h;
+    bindRouteEditor();
+  }
+
+  function bindRouteEditor(){
+    var body = document.getElementById("reBody");
+    var t = document.getElementById("reTitle");
+    if(t) t.addEventListener("change", function(){ reDraft.title = this.value; });
+    var dt = document.getElementById("reDate");
+    if(dt) dt.addEventListener("change", function(){ reDraft.date = this.value; });
+    [0,1].forEach(function(i){
+      var el = document.getElementById("rePlan"+i);
+      if(el) el.addEventListener("change", function(){ reDraft.plans[i].name = this.value; renderRouteEditor(); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-ptab]"), function(b){
+      b.addEventListener("click", function(){ rePlanTab = parseInt(this.getAttribute("data-ptab"),10); renderRouteEditor(); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-pt]"), function(inp){
+      inp.addEventListener("change", function(){
+        var i = parseInt(this.getAttribute("data-pt"),10), f = this.getAttribute("data-f");
+        reDraft.points[i][f] = (f==="name") ? this.value : (parseFloat(this.value)||0);
+        renderRouteEditor();
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-delpt]"), function(b){
+      b.addEventListener("click", function(){
+        var i = parseInt(this.getAttribute("data-delpt"),10);
+        reDraft.points.splice(i,1);
+        var li = (i===0) ? 0 : i-1;
+        reDraft.dist.splice(li,1);
+        reDraft.plans.forEach(function(pl){ pl.legs.splice(li,1); });
+        renderRouteEditor();
+      });
+    });
+    var addBtn = document.getElementById("reAddPt");
+    if(addBtn) addBtn.addEventListener("click", function(){
+      var last = reDraft.points[reDraft.points.length-1];
+      reDraft.points.push({name:"新しい地点", lat:last?last.lat:34.5, lng:last?last.lng:136.5});
+      reDraft.dist.push(3.0);
+      reDraft.plans.forEach(function(pl){
+        var prev = pl.legs.length ? pl.legs[pl.legs.length-1] : null;
+        var base = prev ? addMinToTime(prev.arrive, Number(prev.rest)||0) : pl.start;
+        pl.legs.push({arrive: addMinToTime(base, 45), rest: 0});
+        if(pl.legs.length>=2 && !Number(pl.legs[pl.legs.length-2].rest)) pl.legs[pl.legs.length-2].rest = 20;
+      });
+      renderRouteEditor();
+    });
+    var st = document.getElementById("reStart");
+    if(st) st.addEventListener("change", function(){ reDraft.plans[rePlanTab].start = this.value; renderRouteEditor(); });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-leg]"), function(inp){
+      inp.addEventListener("change", function(){
+        var j = parseInt(this.getAttribute("data-leg"),10), f = this.getAttribute("data-f");
+        var plan = reDraft.plans[rePlanTab], deps = legDepartTimes(plan);
+        if(f === "dist") reDraft.dist[j] = parseFloat(this.value)||0;
+        else if(f === "arrive") plan.legs[j].arrive = this.value;
+        else if(f === "rest") plan.legs[j].rest = parseInt(this.value,10)||0;
+        else if(f === "pace"){
+          var pace = strToPace(this.value), dist = Number(reDraft.dist[j])||0;
+          if(pace && dist>0) plan.legs[j].arrive = addMinToTime(deps[j], pace*dist);
+        }
+        renderRouteEditor();
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-autodist]"), function(b){
+      b.addEventListener("click", function(){
+        var j = parseInt(this.getAttribute("data-autodist"),10), a = reDraft.points[j], c = reDraft.points[j+1];
+        if(a && c){
+          var km = coordDistKm({lat:Number(a.lat),lng:Number(a.lng)}, {lat:Number(c.lat),lng:Number(c.lng)}) * ROAD_FACTOR;
+          reDraft.dist[j] = Math.round(km*10)/10;
+          renderRouteEditor();
+        }
+      });
+    });
+    var rb = document.getElementById("reResetBtn");
+    if(rb) rb.addEventListener("click", function(){
+      reDraft = JSON.parse(JSON.stringify(DEFAULT_ROUTE)); renderRouteEditor();
+    });
+  }
+
+  function applyRoute(newRoute){
+    route = newRoute; saveRoute(route);
+    PLAN_NORMAL = buildPlan(route, 0);
+    PLAN_FAST   = buildPlan(route, 1);
+    PLAN = (currentPlanKey === "fast") ? PLAN_FAST : PLAN_NORMAL;
+    rebuildCoords();
+    if(fullRouteMapInstance){ try{ fullRouteMapInstance.remove(); }catch(e){} fullRouteMapInstance = null; }
+    if(currentLegIndex > PLAN.length-1) currentLegIndex = 1;
+    applyRouteTitle(); updatePlanSwitcherUI(); refreshAll();
+  }
+  function applyRouteTitle(){
+    var t = document.getElementById("appTitle"), sub = document.getElementById("appSub");
+    if(t) t.textContent = route.title || "Night Walker";
+    if(sub && route.points && route.points.length>1){
+      sub.textContent = route.points[0].name.replace(/^S:/,"") + " → " + route.points[route.points.length-1].name.replace(/^G:/,"");
+    }
+  }
+
+  // ---------- アプリの更新（オフライン時は更新をブロック） ----------
+  var APP_VERSION = "3.3.1";
+  var VER_SKIP_KEY = "nightwalk2026_skipver";
+
+  function showUpdateBar(newVer, notes){
+    var el = document.getElementById("updBar");
+    if(!el) return;
+    el.innerHTML =
+      '<div class="ic">🎁</div>'
+      + '<div class="tx"><b>新しいバージョンがあります</b>v' + esc(APP_VERSION) + ' → v' + esc(newVer)
+      + (notes ? '<br>' + esc(notes) : '') + '</div>'
+      + '<button type="button" class="later" id="updLater">後で</button>'
+      + '<button type="button" class="go" id="updGo">更新</button>';
+    el.className = "updBar show";
+    document.getElementById("updLater").addEventListener("click", function(){
+      try{ localStorage.setItem(VER_SKIP_KEY, newVer); }catch(e){}
+      el.className = "updBar";
+    });
+    document.getElementById("updGo").addEventListener("click", function(){
+      if(!navigator.onLine){
+        el.innerHTML = '<div class="ic">📡</div><div class="tx"><b>オフラインです</b>電波の良い場所で更新してください</div>'
+          + '<button type="button" class="later" id="updCloseOffline">閉じる</button>';
+        document.getElementById("updCloseOffline").addEventListener("click", function(){ el.className = "updBar"; });
+        return;
+      }
+      el.innerHTML = '<div class="ic">⏳</div><div class="tx"><b>更新しています…</b>そのままお待ちください</div>';
+      doUpdate();
+    });
+  }
+
+  function doUpdate(){
+    try{ localStorage.removeItem(VER_SKIP_KEY); }catch(e){}
+    var jobs = [];
+    if(window.caches && caches.keys){
+      jobs.push(caches.keys().then(function(ks){
+        return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+      }).catch(function(){}));
+    }
+    if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+        return Promise.all(rs.map(function(r){ return r.unregister(); }));
+      }).catch(function(){}));
+    }
+    Promise.all(jobs).then(function(){
+      setTimeout(function(){
+        var u = location.href.split("#")[0].split("?")[0];
+        location.replace(u + "?v=" + Date.now());
+      }, 350);
+    });
+  }
+
+  function checkUpdate(){
+    fetch("../version.json?t=" + Date.now(), { cache: "no-store" }).then(function(r){
+      if(!r.ok) throw new Error("no version file");
+      return r.json();
+    }).then(function(v){
+      if(!v || !v.version || v.version === APP_VERSION) return;
+      var skipped = "";
+      try{ skipped = localStorage.getItem(VER_SKIP_KEY) || ""; }catch(e){}
+      if(skipped === v.version) return;
+      showUpdateBar(v.version, v.notes || "");
+    }).catch(function(){});
+  }
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+  if (window.NW_CONFIG) {
+    NW_CONFIG.load("../config.json", DEFAULT_ROUTE, function(cfg){
+      if (cfg && cfg.points && cfg.plans && cfg.dist) {
+        applyRoute(cfg);
+        if (typeof redrawRouteOnMap === "function") redrawRouteOnMap();
+        if (typeof redrawFullRouteMap === "function") redrawFullRouteMap();
+      }
+    });
+  }
+  var vn = document.getElementById("verNote");
+  if(vn) vn.textContent = "Night Walker v" + APP_VERSION;
+  checkUpdate();
+  // 管理画面の一時保存(nw_route_config) → サーバー上の config.json の順で読み込んで反映
+  (function(){
+    function isValidRoute(cfg){
+      return cfg && cfg.points && cfg.plans && cfg.dist && cfg.points.length >= 2;
+    }
+    try {
+      var local = localStorage.getItem("nw_route_config");
+      if (local) {
+        var parsed = JSON.parse(local);
+        if (isValidRoute(parsed)) {
+          applyRoute(parsed);
+          return;
+        }
+      }
+    } catch(e){}
+
+    fetch("../config.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(cfg){
+        if (isValidRoute(cfg)) applyRoute(cfg);
+      })
+      .catch(function(){});
+  })();
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") checkUpdate();
+  });
+// ---------- 一番上へ戻るボタン ----------
+  var scrollTopBtn = document.getElementById("scrollTopBtn");
+  if (scrollTopBtn) {
+    window.addEventListener("scroll", function(){
+      if (window.scrollY > 300) {
+        scrollTopBtn.classList.add("show");
+      } else {
+        scrollTopBtn.classList.remove("show");
+      }
+    }, { passive: true });
+
+    scrollTopBtn.addEventListener("click", function(){
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+})();
+</script>
+</body>
+</html>

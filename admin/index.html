@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行程設定（管理者・先生用）</title>
+<style>
+  body{margin:0;padding:0;background:#0a142a;color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;}
+  .wrap{max-width:600px;margin:0 auto;padding:28px 18px 80px;}
+  h1{font-size:20px;margin:0 0 6px;}
+  .sub{font-size:12.5px;opacity:.7;margin-bottom:20px;line-height:1.6;}
+  .back{display:inline-block;margin-bottom:14px;font-size:12.5px;color:#38bdf8;text-decoration:none;}
+
+  /* ログイン画面 */
+  .loginCard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);
+    border-radius:14px;padding:20px;}
+  .loginCard label{display:block;font-size:12.5px;font-weight:700;color:#ffd77a;margin-bottom:6px;}
+  .loginCard input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:8px;
+    border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:14px;}
+  .err{color:#fca5a5;font-size:12.5px;margin-top:8px;display:none;}
+
+  /* 既存の行程エディタ用スタイル */
+  .reWarn{background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.45);
+    color:#fde68a;font-size:12px;line-height:1.6;padding:10px 12px;border-radius:10px;margin-bottom:14px;}
+  .reCard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);
+    border-radius:14px;padding:16px;margin-bottom:14px;}
+  .reCard h3{font-size:14px;margin:0 0 12px;color:#ffd77a;}
+  .reFld{display:flex;flex-direction:column;gap:4px;}
+  .reFld span{font-size:11px;opacity:.75;}
+  .reInput{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;
+    border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:#fff;
+    font-size:13.5px;font-family:inherit;}
+  .reInput:disabled{opacity:.55;background:rgba(255,255,255,.05);}
+  .reGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+  .rePt{border-top:1px solid rgba(255,255,255,.12);padding-top:10px;margin-top:10px;}
+  .rePt:first-of-type{border-top:none;padding-top:0;margin-top:0;}
+  .rePtTop{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .rePtNo{display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;border-radius:50%;background:#38bdf8;color:#0a142a;
+    font-size:12px;font-weight:800;flex:0 0 auto;}
+  .reDel{background:rgba(239,68,68,.25);border:1px solid rgba(239,68,68,.5);color:#fca5a5;
+    border-radius:8px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:0 0 auto;}
+  .reAdd{width:100%;padding:10px;border-radius:10px;border:1px dashed rgba(56,189,248,.6);
+    background:rgba(56,189,248,.1);color:#7dd3fc;font-size:13px;font-weight:700;cursor:pointer;margin-top:10px;}
+  .reNote{font-size:11.5px;opacity:.7;margin-top:8px;line-height:1.5;}
+  .reTabs{display:flex;gap:8px;margin-bottom:12px;}
+  .reTabs button{flex:1;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,.2);
+    background:rgba(255,255,255,.06);color:#fff;font-size:13px;font-weight:700;cursor:pointer;}
+  .reTabs button.active{background:#38bdf8;color:#0a142a;border-color:#38bdf8;}
+  .reLeg{border-top:1px solid rgba(255,255,255,.12);padding-top:12px;margin-top:12px;}
+  .reLegHead{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;font-size:12.5px;}
+  .reLegHead .no{background:rgba(255,255,255,.15);padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;flex:0 0 auto;}
+  .reLegHead .t{line-height:1.4;}
+  .reDistRow{display:flex;align-items:flex-end;gap:8px;margin-bottom:8px;}
+  .reDistRow .reFld{flex:1;}
+  .reAutoBtn{padding:9px 12px;border-radius:8px;border:1px solid rgba(251,191,36,.5);
+    background:rgba(251,191,36,.15);color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+
+  /* 保存ボタン群 */
+  .btn{display:block;width:100%;box-sizing:border-box;padding:12px 16px;
+    border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;margin-top:10px;}
+  .btn-primary{background:#38bdf8;color:#0a142a;}
+  .btn-sub{background:#fbbf24;color:#0a142a;}
+  .msg{background:rgba(52,211,153,.15);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;
+    padding:10px 14px;border-radius:8px;font-size:12.5px;margin-top:12px;display:none;line-height:1.6;}
+  #adminPanel{display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← トップページへ戻る</a>
+  <h1>⚙️ 行程設定（管理者・先生用）</h1>
+  <div class="sub">タイトル・日付・地点・時刻・ペースを編集し、トップページや各アプリに反映できます。</div>
+
+  <!-- パスワードロック画面 -->
+  <div id="loginBox" class="loginCard">
+    <label for="pwInput">管理者パスワード</label>
+    <input type="password" id="pwInput" placeholder="パスワードを入力">
+    <div id="loginErr" class="err">パスワードが違います。</div>
+    <button class="btn btn-primary" id="loginBtn">ログイン</button>
+  </div>
+
+  <!-- 管理画面本体 -->
+  <div id="adminPanel">
+    <div id="reBody"></div>
+
+    <div class="reCard" style="margin-top:16px;">
+      <h3>保存・反映</h3>
+      <button type="button" class="btn btn-primary" id="reSaveBtn">この端末に保存してトップへ反映</button>
+      <button type="button" class="btn btn-sub" id="reDownloadBtn">全員反映用 config.json をダウンロード</button>
+      <div id="statusMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ★管理者パスワード（必要に応じて変更してください）
+  var ADMIN_PASSWORD = "nw2026";
+  var STORAGE_KEY = "nw_route_config";
+  var ROAD_FACTOR = 1.25; // 直線距離→実歩行距離の係数
+
+  // 初期データ（今回の行程に合わせて自由に変更してください）
+  var DEFAULT_ROUTE = {
+    title: "2026 Night Walk in 伊勢",
+    date: "2026-08-01",
+    points: [
+      {name:"S:関ドライブイン",              lat:34.840872,  lng:136.403097},
+      {name:"①ファミマ大里睦合町",            lat:34.7781029, lng:136.4775564},
+      {name:"②偕楽公園",                     lat:34.7328178, lng:136.5071246},
+      {name:"③ファミマ高茶屋小森店",          lat:34.670612,  lng:136.5164222},
+      {name:"④ファミマみくも中道店",          lat:34.621893,  lng:136.515962},
+      {name:"⑤ローソン松阪鎌田町店",          lat:34.5824774, lng:136.5350306},
+      {name:"⑥JAみえなか本店",               lat:34.5475938, lng:136.580018},
+      {name:"⑦しまむら玉城店",               lat:34.5164187, lng:136.6341734},
+      {name:"⑧セカンドストリート伊勢小俣店",   lat:34.4933832, lng:136.6728243},
+      {name:"G:猿田彦神社",                  lat:34.467004,  lng:136.720526}
+    ],
+    dist: [11.0, 6.2, 7.5, 5.3, 5.0, 5.7, 6.1, 5.3, 6.3],
+    plans: [
+      { name:"9時着ペース",  start:"18:00",
+        legs:[ {arrive:"20:10",rest:20},{arrive:"21:50",rest:20},{arrive:"23:40",rest:20},
+               {arrive:"01:00",rest:20},{arrive:"02:20",rest:20},{arrive:"04:00",rest:20},
+               {arrive:"05:40",rest:20},{arrive:"07:10",rest:20},{arrive:"09:00",rest:0} ] },
+      { name:"8時半着ペース", start:"18:00",
+        legs:[ {arrive:"20:10",rest:20},{arrive:"21:50",rest:20},{arrive:"23:40",rest:20},
+               {arrive:"01:00",rest:20},{arrive:"02:20",rest:20},{arrive:"04:00",rest:20},
+               {arrive:"05:40",rest:20},{arrive:"07:10",rest:20},{arrive:"08:30",rest:0} ] }
+    ]
+  };
+
+  var reDraft = null;
+  var rePlanTab = 0;
+
+  // --- ユーティリティ関数 ---
+  function esc(s){
+    return String(s==null?"":s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function timeToMin(t){
+    if(!t) return null;
+    var p = String(t).split(":");
+    if(p.length < 2) return null;
+    return parseInt(p[0],10)*60 + parseInt(p[1],10);
+  }
+  function minToTime(m){
+    var x = Math.round(m) % 1440;
+    if(x < 0) x += 1440;
+    var hh = Math.floor(x/60), mm = x % 60;
+    return (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;
+  }
+  function addMinToTime(t, add){
+    var m = timeToMin(t);
+    return m==null ? "" : minToTime(m + (Number(add)||0));
+  }
+  function diffMinTime(a, b){
+    var ma = timeToMin(a), mb = timeToMin(b);
+    if(ma==null || mb==null) return null;
+    var d = mb - ma;
+    if(d < 0) d += 1440; // 日付またぎ対応
+    return d;
+  }
+  function legDepartTimes(plan){
+    var deps = [];
+    var cur = plan.start;
+    for(var i=0; i<plan.legs.length; i++){
+      deps.push(cur);
+      var leg = plan.legs[i];
+      cur = addMinToTime(leg.arrive, Number(leg.rest)||0);
+    }
+    return deps;
+  }
+  function paceToStr(paceMin){
+    if(paceMin==null || !isFinite(paceMin) || paceMin<=0) return "";
+    var totalSec = Math.round(paceMin * 60);
+    var m = Math.floor(totalSec / 60), s = totalSec % 60;
+    return m + ":" + (s<10?"0":"") + s;
+  }
+  function strToPace(str){
+    if(!str) return null;
+    var p = String(str).trim().split(":");
+    if(p.length === 2){
+      var m = parseInt(p[0],10)||0, s = parseInt(p[1],10)||0;
+      return m + s/60;
+    }
+    var v = parseFloat(str);
+    return (isFinite(v) && v>0) ? v : null;
+  }
+  function fmtDurationMin(min){
+    var m = Math.round(min||0);
+    var h = Math.floor(m/60), r = m%60;
+    return h>0 ? (h+"時間"+r+"分") : (r+"分");
+  }
+  function coordDistKm(a, b){
+    var R = 6371;
+    var dLat = (b.lat - a.lat) * Math.PI / 180;
+    var dLng = (b.lng - a.lng) * Math.PI / 180;
+    var s1 = Math.sin(dLat/2), s2 = Math.sin(dLng/2);
+    var q = s1*s1 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*s2*s2;
+    return 2 * R * Math.atan2(Math.sqrt(q), Math.sqrt(1-q));
+  }
+  function showMsg(text){
+    var el = document.getElementById("statusMsg");
+    el.textContent = text;
+    el.style.display = "block";
+  }
+
+  // --- ログイン処理 ---
+  function checkLogin(){
+    var val = document.getElementById("pwInput").value;
+    if(val === ADMIN_PASSWORD){
+      document.getElementById("loginBox").style.display = "none";
+      document.getElementById("adminPanel").style.display = "block";
+      loadRouteAndRender();
+    } else {
+      document.getElementById("loginErr").style.display = "block";
+    }
+  }
+  document.getElementById("loginBtn").addEventListener("click", checkLogin);
+  document.getElementById("pwInput").addEventListener("keydown", function(e){
+    if(e.key === "Enter") checkLogin();
+  });
+
+  // --- データ読み込み ---
+  function loadRouteAndRender(){
+    try {
+      var local = localStorage.getItem(STORAGE_KEY);
+      if(local){
+        reDraft = JSON.parse(local);
+        renderRouteEditor();
+        return;
+      }
+    } catch(e){}
+
+    fetch("../config.json?t=" + Date.now())
+      .then(function(r){ return r.ok ? r.json() : DEFAULT_ROUTE; })
+      .then(function(data){
+        reDraft = JSON.parse(JSON.stringify(data || DEFAULT_ROUTE));
+        renderRouteEditor();
+      })
+      .catch(function(){
+        reDraft = JSON.parse(JSON.stringify(DEFAULT_ROUTE));
+        renderRouteEditor();
+      });
+  }
+
+  // --- 既存の行程エディタ本体 ---
+  function renderRouteEditor(){
+    var d = reDraft, h = "";
+    h += '<div class="reWarn">区間数を変えると、入力済みの実際の時刻が合わなくなることがあります。本番前に設定を済ませてください。</div>';
+    h += '<div class="reCard"><h3>基本情報</h3>'
+      + '<div class="reFld" style="margin-bottom:9px"><span>タイトル</span><input class="reInput" id="reTitle" type="text" value="'+esc(d.title)+'"></div>'
+      + '<div class="reFld" style="margin-bottom:9px"><span>日付</span><input class="reInput" id="reDate" type="date" value="'+esc(d.date)+'"></div>'
+      + '<div class="reGrid">'
+      + '<div class="reFld"><span>計画1の名前</span><input class="reInput" id="rePlan0" type="text" value="'+esc(d.plans[0].name)+'"></div>'
+      + '<div class="reFld"><span>計画2の名前</span><input class="reInput" id="rePlan1" type="text" value="'+esc(d.plans[1].name)+'"></div>'
+      + '</div></div>';
+
+    h += '<div class="reCard"><h3>地点（'+d.points.length+'か所／区間'+(d.points.length-1)+'）</h3>';
+    for(var i=0;i<d.points.length;i++){
+      var pt = d.points[i];
+      var badge = i===0 ? "S" : (i===d.points.length-1 ? "G" : String(i));
+      h += '<div class="rePt"><div class="rePtTop"><span class="rePtNo">'+badge+'</span>'
+        + '<input class="reInput" data-pt="'+i+'" data-f="name" type="text" value="'+esc(pt.name)+'">'
+        + (d.points.length>2 ? '<button type="button" class="reDel" data-delpt="'+i+'">×</button>' : '')
+        + '</div><div class="reGrid">'
+        + '<div class="reFld"><span>緯度</span><input class="reInput" data-pt="'+i+'" data-f="lat" type="text" inputmode="decimal" value="'+pt.lat+'"></div>'
+        + '<div class="reFld"><span>経度</span><input class="reInput" data-pt="'+i+'" data-f="lng" type="text" inputmode="decimal" value="'+pt.lng+'"></div>'
+        + '</div></div>';
+    }
+    h += '<button type="button" class="reAdd" id="reAddPt">＋ 地点を追加（末尾）</button>'
+      + '<div class="reNote">緯度・経度はGoogleマップで地点を長押しすると調べられます。距離の自動計算に使います。</div></div>';
+
+    h += '<div class="reCard"><h3>区間の時刻とペース</h3><div class="reTabs">'
+      + '<button type="button" data-ptab="0" class="'+(rePlanTab===0?"active":"")+'">'+esc(d.plans[0].name)+'</button>'
+      + '<button type="button" data-ptab="1" class="'+(rePlanTab===1?"active":"")+'">'+esc(d.plans[1].name)+'</button></div>';
+    var plan = d.plans[rePlanTab];
+    h += '<div class="reFld" style="margin-bottom:11px"><span>出発時刻</span><input class="reInput" id="reStart" type="time" value="'+esc(plan.start)+'"></div>';
+    var deps = legDepartTimes(plan);
+    for(var j=0;j<plan.legs.length;j++){
+      var leg = plan.legs[j], dist = Number(d.dist[j])||0;
+      var walk = diffMinTime(deps[j], leg.arrive);
+      var pace = (walk && dist>0) ? walk/dist : null;
+      var isLast = (j === plan.legs.length-1);
+      h += '<div class="reLeg"><div class="reLegHead"><span class="no">区間'+(j+1)+'</span>'
+        + '<span class="t">'+esc(d.points[j]?d.points[j].name:"")+'<br>→ '+esc(d.points[j+1]?d.points[j+1].name:"")+'</span></div>'
+        + '<div class="reDistRow"><div class="reFld"><span>距離 km</span><input class="reInput" data-leg="'+j+'" data-f="dist" type="text" inputmode="decimal" value="'+dist+'"></div>'
+        + '<button type="button" class="reAutoBtn" data-autodist="'+j+'">自動計算</button></div>'
+        + '<div class="reGrid">'
+        + '<div class="reFld"><span>出発（自動）</span><input class="reInput" type="time" value="'+esc(deps[j])+'" disabled></div>'
+        + '<div class="reFld"><span>到着</span><input class="reInput" data-leg="'+j+'" data-f="arrive" type="time" value="'+esc(leg.arrive)+'"></div>'
+        + '<div class="reFld"><span>ペース 分:秒/km</span><input class="reInput" data-leg="'+j+'" data-f="pace" type="text" inputmode="numeric" value="'+paceToStr(pace)+'"></div>'
+        + '<div class="reFld"><span>'+(isLast?"休憩（なし）":"休憩 分")+'</span>'
+        + (isLast ? '<input class="reInput" type="text" value="—" disabled>'
+                  : '<input class="reInput" data-leg="'+j+'" data-f="rest" type="text" inputmode="numeric" value="'+(Number(leg.rest)||0)+'">')
+        + '</div></div><div class="reNote">歩行 '+(walk!=null?fmtDurationMin(walk):"—")+'</div></div>';
+    }
+    var totKm = 0, totWalk = 0, totRest = 0;
+    for(var k=0;k<plan.legs.length;k++){
+      totKm += Number(d.dist[k])||0;
+      var w = diffMinTime(deps[k], plan.legs[k].arrive);
+      if(w) totWalk += w;
+      totRest += (k===plan.legs.length-1) ? 0 : (Number(plan.legs[k].rest)||0);
+    }
+    h += '<div class="reNote"><b>合計</b> 距離 '+totKm.toFixed(1)+'km ／ 歩行 '+fmtDurationMin(totWalk)
+      + ' ／ 休憩 '+fmtDurationMin(totRest) + ' ／ 到着 '+esc(plan.legs.length?plan.legs[plan.legs.length-1].arrive:"—")+'</div></div>';
+    h += '<button type="button" class="reAdd" id="reResetBtn" style="border-color:rgba(239,68,68,.5);color:#fca5a5;background:rgba(239,68,68,.12);">初期値（今回の行程）に戻す</button>';
+    document.getElementById("reBody").innerHTML = h;
+    bindRouteEditor();
+  }
+
+  function bindRouteEditor(){
+    var body = document.getElementById("reBody");
+    var t = document.getElementById("reTitle");
+    if(t) t.addEventListener("change", function(){ reDraft.title = this.value; });
+    var dt = document.getElementById("reDate");
+    if(dt) dt.addEventListener("change", function(){ reDraft.date = this.value; });
+    [0,1].forEach(function(i){
+      var el = document.getElementById("rePlan"+i);
+      if(el) el.addEventListener("change", function(){ reDraft.plans[i].name = this.value; renderRouteEditor(); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-ptab]"), function(b){
+      b.addEventListener("click", function(){ rePlanTab = parseInt(this.getAttribute("data-ptab"),10); renderRouteEditor(); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-pt]"), function(inp){
+      inp.addEventListener("change", function(){
+        var i = parseInt(this.getAttribute("data-pt"),10), f = this.getAttribute("data-f");
+        reDraft.points[i][f] = (f==="name") ? this.value : (parseFloat(this.value)||0);
+        renderRouteEditor();
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-delpt]"), function(b){
+      b.addEventListener("click", function(){
+        var i = parseInt(this.getAttribute("data-delpt"),10);
+        reDraft.points.splice(i,1);
+        var li = (i===0) ? 0 : i-1;
+        reDraft.dist.splice(li,1);
+        reDraft.plans.forEach(function(pl){ pl.legs.splice(li,1); });
+        renderRouteEditor();
+      });
+    });
+    var addBtn = document.getElementById("reAddPt");
+    if(addBtn) addBtn.addEventListener("click", function(){
+      var last = reDraft.points[reDraft.points.length-1];
+      reDraft.points.push({name:"新しい地点", lat:last?last.lat:34.5, lng:last?last.lng:136.5});
+      reDraft.dist.push(3.0);
+      reDraft.plans.forEach(function(pl){
+        var prev = pl.legs.length ? pl.legs[pl.legs.length-1] : null;
+        var base = prev ? addMinToTime(prev.arrive, Number(prev.rest)||0) : pl.start;
+        pl.legs.push({arrive: addMinToTime(base, 45), rest: 0});
+        if(pl.legs.length>=2 && !Number(pl.legs[pl.legs.length-2].rest)) pl.legs[pl.legs.length-2].rest = 20;
+      });
+      renderRouteEditor();
+    });
+    var st = document.getElementById("reStart");
+    if(st) st.addEventListener("change", function(){ reDraft.plans[rePlanTab].start = this.value; renderRouteEditor(); });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-leg]"), function(inp){
+      inp.addEventListener("change", function(){
+        var j = parseInt(this.getAttribute("data-leg"),10), f = this.getAttribute("data-f");
+        var plan = reDraft.plans[rePlanTab], deps = legDepartTimes(plan);
+        if(f === "dist") reDraft.dist[j] = parseFloat(this.value)||0;
+        else if(f === "arrive") plan.legs[j].arrive = this.value;
+        else if(f === "rest") plan.legs[j].rest = parseInt(this.value,10)||0;
+        else if(f === "pace"){
+          var pace = strToPace(this.value), dist = Number(reDraft.dist[j])||0;
+          if(pace && dist>0) plan.legs[j].arrive = addMinToTime(deps[j], pace*dist);
+        }
+        renderRouteEditor();
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-autodist]"), function(b){
+      b.addEventListener("click", function(){
+        var j = parseInt(this.getAttribute("data-autodist"),10), a = reDraft.points[j], c = reDraft.points[j+1];
+        if(a && c){
+          var km = coordDistKm({lat:Number(a.lat),lng:Number(a.lng)}, {lat:Number(c.lat),lng:Number(c.lng)}) * ROAD_FACTOR;
+          reDraft.dist[j] = Math.round(km*10)/10;
+          renderRouteEditor();
+        }
+      });
+    });
+    var rb = document.getElementById("reResetBtn");
+    if(rb) rb.addEventListener("click", function(){
+      reDraft = JSON.parse(JSON.stringify(DEFAULT_ROUTE)); renderRouteEditor();
+    });
+  }
+
+  // --- 保存・ダウンロード ---
+  document.getElementById("reSaveBtn").addEventListener("click", function(){
+    if(!reDraft) return;
+    if(reDraft.points.length < 2){ alert("地点は2か所以上必要です。"); return; }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(reDraft));
+    showMsg("保存しました。「← トップページへ戻る」を押すとタイトルやルートに反映されています。");
+  });
+
+  document.getElementById("reDownloadBtn").addEventListener("click", function(){
+    if(!reDraft) return;
+    if(reDraft.points.length < 2){ alert("地点は2か所以上必要です。"); return; }
+    var blob = new Blob([JSON.stringify(reDraft, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "config.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showMsg("config.json をダウンロードしました。トップ階層に上書きアップロードすると全員に反映されます。");
+  });
+</script>
+</body>
+</html>
